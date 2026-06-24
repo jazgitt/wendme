@@ -63,6 +63,27 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
+                if (member.isOrgAdmin) ...[
+                  const SizedBox(height: 22),
+                  Text('Organisation', style: AppTextStyles.h3),
+                  const SizedBox(height: 12),
+                  _MenuRow(
+                    label: 'Admin console',
+                    onTap: () => context.push(AppRoutes.admin),
+                  ),
+                ],
+                const SizedBox(height: 22),
+                Text('Help & trust', style: AppTextStyles.h3),
+                const SizedBox(height: 12),
+                _MenuRow(
+                  label: 'Help & FAQ',
+                  onTap: () => context.push(AppRoutes.helpFaq),
+                ),
+                const SizedBox(height: 10),
+                _MenuRow(
+                  label: 'Privacy & security',
+                  onTap: () => context.push(AppRoutes.privacySecurity),
+                ),
               ],
             ),
           );
@@ -158,6 +179,39 @@ class _UsualRideCard extends StatelessWidget {
             style: AppTextStyles.tiny.copyWith(color: AppColors.slate2),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadii.sm),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              label,
+              style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w600, fontSize: 14),
+            ),
+            const Icon(Icons.chevron_right, color: AppColors.slate2, size: 18),
+          ],
+        ),
       ),
     );
   }

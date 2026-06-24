@@ -4,6 +4,9 @@ import '../../features/auth/presentation/screens/otp_verification_screen.dart';
 import '../../features/auth/presentation/screens/role_select_screen.dart';
 import '../../features/auth/presentation/screens/sign_in_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
+import '../../features/admin/presentation/screens/admin_screen.dart';
+import '../../features/help/presentation/screens/help_faq_screen.dart';
+import '../../features/help/presentation/screens/privacy_security_screen.dart';
 import '../../features/home/presentation/screens/coming_soon_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 
@@ -16,6 +19,9 @@ class AppRoutes {
   static const roleSelect = '/role';
   static const home = '/home';
   static const comingSoon = '/coming-soon';
+  static const admin = '/admin';
+  static const helpFaq = '/help';
+  static const privacySecurity = '/privacy';
 }
 
 final appRouter = GoRouter(
@@ -42,10 +48,22 @@ final appRouter = GoRouter(
       builder: (context, state) => const HomeScreen(),
     ),
     GoRoute(
+      path: AppRoutes.admin,
+      builder: (context, state) => const AdminScreen(),
+    ),
+    GoRoute(
       path: AppRoutes.comingSoon,
       builder: (context, state) => ComingSoonScreen(
         title: state.uri.queryParameters['title'] ?? 'Coming soon',
       ),
+    ),
+    GoRoute(
+      path: AppRoutes.helpFaq,
+      builder: (context, state) => const HelpFaqScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.privacySecurity,
+      builder: (context, state) => const PrivacySecurityScreen(),
     ),
   ],
 );
