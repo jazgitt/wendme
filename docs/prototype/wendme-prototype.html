@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WendMe — Investor Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   WENDME — Design tokens
+   Brand: Midnight (trust) + Signal Emerald (active/go). Neutrals.
+   ============================================================ */
+:root{
+  --ink:#0F1B2D;        /* midnight navy — primary text + dark surfaces */
+  --ink-2:#19294180;    /* */
+  --ink-soft:#1C2C46;   /* lighter dark surface */
+  --signal:#12B981;     /* emerald — active / go / primary action */
+  --signal-deep:#0E9E6E;
+  --signal-tint:#E7F7F0;
+  --paper:#F3F5F8;      /* app background */
+  --white:#FFFFFF;
+  --line:#E6EAF0;       /* hairline */
+  --slate:#56677E;      /* secondary text */
+  --slate-2:#8A99AD;    /* tertiary text */
+  --amber:#F2A93B;      /* sparing status accent (warnings only) */
+  --r:18px;
+  --r-lg:26px;
+  --sans:'Plus Jakarta Sans',-apple-system,system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:var(--sans);
+  background:
+    radial-gradient(1200px 700px at 78% -10%, #16314f 0%, transparent 55%),
+    radial-gradient(900px 600px at 8% 110%, #102844 0%, transparent 55%),
+    var(--ink);
+  color:var(--white);
+  -webkit-font-smoothing:antialiased;
+  display:flex;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- Pitch shell ---------- */
+.stage-wrap{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:34px 20px 60px;
+  position:relative;
+}
+.brandbar{
+  width:100%;max-width:1080px;
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:30px;flex-wrap:wrap;gap:18px;
+}
+.brandbar .lhs{display:flex;align-items:center;gap:14px}
+.logo{
+  width:42px;height:42px;border-radius:13px;
+  background:linear-gradient(145deg,var(--signal),var(--signal-deep));
+  display:grid;place-items:center;flex:none;
+  box-shadow:0 8px 24px -8px var(--signal);
+}
+.logo svg{width:24px;height:24px}
+.wordmark{font-weight:800;font-size:21px;letter-spacing:-.02em}
+.wordmark span{color:var(--signal)}
+.tag{font-size:13px;color:#9fb1c6;font-weight:500;margin-top:1px}
+.kicker{
+  font-family:var(--mono);font-size:11px;letter-spacing:.18em;
+  text-transform:uppercase;color:#7f93ab;
+}
+.screen-picker{
+  display:flex;align-items:center;gap:10px;
+  background:#15263f;border:1px solid #243b5c;
+  padding:8px 10px 8px 16px;border-radius:999px;
+}
+.screen-picker label{font-size:12px;color:#9fb1c6;font-weight:600}
+.screen-picker select{
+  font-family:var(--sans);font-weight:600;font-size:13px;
+  background:#0f1b2d;color:#fff;
+  border:1px solid #2c456a;border-radius:999px;padding:8px 14px;cursor:pointer;
+  appearance:none;-webkit-appearance:none;
+}
+
+/* ---------- Phone device ---------- */
+.device{
+  width:392px;height:830px;flex:none;
+  background:var(--ink);
+  border-radius:54px;
+  padding:13px;
+  box-shadow:0 50px 90px -30px rgba(0,0,0,.7), 0 0 0 2px #243a59, inset 0 0 0 9px #060d18;
+  position:relative;
+}
+.viewport{
+  position:relative;width:100%;height:100%;
+  background:var(--paper);border-radius:42px;overflow:hidden;
+  color:var(--ink);
+}
+.island{
+  position:absolute;top:11px;left:50%;transform:translateX(-50%);
+  width:118px;height:30px;background:#05060a;border-radius:18px;z-index:60;
+}
+/* status bar */
+.statusbar{
+  position:absolute;top:0;left:0;right:0;height:50px;z-index:55;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 30px;font-size:13px;font-weight:700;color:var(--ink);
+  pointer-events:none;
+}
+.statusbar.on-dark{color:#fff}
+.statusbar .sig{display:flex;gap:6px;align-items:center}
+.statusbar .sig svg{width:17px;height:17px}
+
+/* screen stage */
+.stage{position:absolute;inset:0;overflow:hidden}
+.screen{
+  position:absolute;inset:0;display:none;flex-direction:column;
+  overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+}
+.screen.active{display:flex;animation:fade .32s ease both}
+.screen::-webkit-scrollbar{width:0}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* generic content padding */
+.pad{padding:0 22px}
+.screen-body{flex:1;padding-top:58px}
+.has-tabs .screen-body{padding-bottom:96px}
+
+/* ---------- Type ---------- */
+h1{font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.12}
+h2{font-size:19px;font-weight:700;letter-spacing:-.02em}
+h3{font-size:15px;font-weight:700;letter-spacing:-.01em}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--signal-deep);font-weight:700}
+.muted{color:var(--slate)}
+.tiny{font-size:12px}
+.data{font-family:var(--mono);font-weight:500}
+
+/* ---------- Buttons ---------- */
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  width:100%;border:none;cursor:pointer;font-family:var(--sans);
+  font-weight:700;font-size:15.5px;border-radius:16px;padding:16px;
+  transition:transform .12s ease, box-shadow .2s ease, background .2s ease;
+}
+.btn:active{transform:scale(.975)}
+.btn-primary{background:var(--signal);color:#04130d;box-shadow:0 12px 26px -12px var(--signal-deep)}
+.btn-primary:hover{background:var(--signal-deep)}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn-sm{padding:11px 16px;font-size:13.5px;border-radius:12px;width:auto}
+.btn svg{width:18px;height:18px}
+
+/* ---------- Cards / lists ---------- */
+.card{background:var(--white);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card.flat{box-shadow:0 1px 0 rgba(15,27,45,.03)}
+.row{display:flex;align-items:center;gap:12px}
+.spread{display:flex;align-items:center;justify-content:space-between}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;
+  padding:5px 10px;border-radius:999px;background:var(--signal-tint);color:var(--signal-deep);
+}
+.chip.neutral{background:#EEF1F6;color:var(--slate)}
+.chip svg{width:13px;height:13px}
+.avatar{width:46px;height:46px;border-radius:14px;background:#dde6f1;display:grid;place-items:center;font-weight:800;color:var(--ink);flex:none;font-size:16px}
+.avatar.lg{width:62px;height:62px;font-size:21px;border-radius:18px}
+.verified{display:inline-grid;place-items:center;width:16px;height:16px;background:var(--signal);border-radius:50%;flex:none}
+.verified svg{width:10px;height:10px}
+.divider{height:1px;background:var(--line);margin:16px 0}
+
+/* inputs */
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12.5px;font-weight:700;color:var(--slate);margin-bottom:7px}
+.input{
+  width:100%;background:var(--white);border:1.5px solid var(--line);border-radius:14px;
+  padding:14px 15px;font-family:var(--sans);font-size:15px;font-weight:600;color:var(--ink);
+}
+.input::placeholder{color:var(--slate-2);font-weight:500}
+.input:focus{outline:none;border-color:var(--signal)}
+.input-icon{position:relative}
+.input-icon svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--slate-2)}
+.input-icon .input{padding-left:42px}
+
+/* tab bar */
+.tabbar{
+  position:absolute;bottom:0;left:0;right:0;height:84px;z-index:50;
+  background:rgba(255,255,255,.92);backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  display:flex;padding:10px 12px 26px;
+}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:var(--slate-2);font-size:10.5px;font-weight:700}
+.tab svg{width:23px;height:23px}
+.tab.active{color:var(--ink)}
+.tab.active svg{color:var(--signal-deep)}
+
+/* ---------- Map ---------- */
+.map{position:relative;width:100%;border-radius:var(--r-lg);overflow:hidden;background:#dfe6ee}
+.map svg{display:block;width:100%}
+.map-tag{
+  position:absolute;background:var(--white);border-radius:12px;padding:7px 11px;
+  font-size:11.5px;font-weight:700;box-shadow:0 8px 20px -8px rgba(15,27,45,.3);
+  display:flex;align-items:center;gap:7px;
+}
+.dotpulse{position:relative;width:14px;height:14px}
+.dotpulse i{position:absolute;inset:0;border-radius:50%;background:var(--signal)}
+.dotpulse::after{content:"";position:absolute;inset:-6px;border-radius:50%;background:var(--signal);opacity:.25;animation:pulse 1.8s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.6);opacity:.5}100%{transform:scale(1.5);opacity:0}}
+
+/* splash */
+.splash{background:
+   radial-gradient(700px 460px at 80% -5%, #14304f 0%, transparent 60%),
+   var(--ink);color:#fff;justify-content:space-between;padding:0}
+.splash .top{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 30px;text-align:center}
+.route-mark{width:118px;height:118px;margin-bottom:30px}
+
+/* role cards */
+.role-card{
+  border:1.6px solid var(--line);border-radius:var(--r-lg);padding:22px;background:var(--white);
+  cursor:pointer;transition:border-color .2s,transform .12s,box-shadow .2s;
+}
+.role-card:hover{border-color:var(--signal);box-shadow:0 16px 30px -20px var(--signal-deep)}
+.role-card:active{transform:scale(.99)}
+.role-ic{width:54px;height:54px;border-radius:16px;background:var(--signal-tint);display:grid;place-items:center;margin-bottom:14px}
+.role-ic svg{width:28px;height:28px;color:var(--signal-deep)}
+
+/* OTP */
+.otp{display:flex;gap:10px;justify-content:space-between;margin:8px 0 4px}
+.otp .box{flex:1;aspect-ratio:1/1.15;border:1.6px solid var(--line);border-radius:14px;display:grid;place-items:center;font-family:var(--mono);font-size:24px;font-weight:700;background:var(--white)}
+.otp .box.fill{border-color:var(--signal);color:var(--ink)}
+
+/* stat */
+.stat{background:var(--white);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.stat .n{font-size:26px;font-weight:800;letter-spacing:-.03em}
+.stat .l{font-size:12px;color:var(--slate);font-weight:600;margin-top:2px}
+.stat .d{font-family:var(--mono);font-size:11px;font-weight:700;margin-top:8px}
+.up{color:var(--signal-deep)}
+
+/* dark hero header */
+.dhead{background:var(--ink);color:#fff;border-radius:0 0 28px 28px;padding:62px 22px 26px}
+.dhead .muted{color:#9fb1c6}
+
+/* step / timeline */
+.timeline{position:relative;padding-left:26px}
+.timeline::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.tl{position:relative;margin-bottom:18px}
+.tl::before{content:"";position:absolute;left:-26px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--slate-2)}
+.tl.done::before{background:var(--signal);border-color:var(--signal)}
+.tl.now::before{background:var(--ink);border-color:var(--ink)}
+
+/* back btn */
+.topbar{display:flex;align-items:center;gap:14px;padding:8px 0 18px}
+.iconbtn{width:40px;height:40px;border-radius:13px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
+.iconbtn:active{transform:scale(.94)}
+.iconbtn svg{width:19px;height:19px;color:var(--ink)}
+
+/* coordinate chat */
+.bubble{max-width:78%;padding:11px 14px;border-radius:16px;font-size:13.5px;font-weight:500;line-height:1.4}
+.bubble.them{background:#fff;border:1px solid var(--line);border-bottom-left-radius:5px;align-self:flex-start}
+.bubble.me{background:var(--ink);color:#fff;border-bottom-right-radius:5px;align-self:flex-end}
+
+/* faq */
+.faq{border:1px solid var(--line);border-radius:14px;background:#fff;padding:15px 16px;margin-bottom:10px}
+.faq .q{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px}
+.faq .a{font-size:13px;color:var(--slate);margin-top:8px;line-height:1.5}
+
+.note{font-size:11.5px;color:var(--slate-2);text-align:center;margin-top:14px;line-height:1.5}
+.legal-link{color:var(--signal-deep);font-weight:700;text-decoration:none}
+
+footer.pitch-foot{
+  margin-top:34px;color:#7f93ab;font-size:12.5px;text-align:center;max-width:520px;line-height:1.6;
+}
+.foot-pills{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+.foot-pills span{background:#15263f;border:1px solid #243b5c;color:#b9c8da;font-size:11px;font-weight:600;padding:6px 11px;border-radius:999px}
+</style>
+</head>
+<body>
+
+<div class="stage-wrap">
+  <div class="brandbar">
+    <div class="lhs">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 17c2.5 0 2.5-9 8-9s5.5 9 8 9" stroke="#04130d" stroke-width="2.4" stroke-linecap="round"/><circle cx="4" cy="17" r="2.6" fill="#04130d"/><circle cx="20" cy="17" r="2.6" fill="#04130d"/></svg>
+      </div>
+      <div>
+        <div class="wordmark">Wend<span>Me</span></div>
+        <div class="tag">Commute with colleagues you can trust</div>
+      </div>
+    </div>
+    <div class="screen-picker">
+      <label for="picker">Jump to screen</label>
+      <select id="picker"></select>
+    </div>
+  </div>
+
+  <div class="device">
+    <div class="island"></div>
+    <div class="viewport">
+      <!-- STATUS BAR (light/dark toggled per screen via JS) -->
+      <div class="statusbar" id="statusbar">
+        <span class="data">9:41</span>
+        <span class="sig">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 13h3v6H2zM7 9h3v10H7zM12 5h3v14h-3zM17 2h3v17h-3z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 6c3.3 0 6.3 1.3 8.5 3.4l-2.1 2.1A9 9 0 0 0 5.6 11.5L3.5 9.4A12 12 0 0 1 12 6zm0 5c1.7 0 3.2.7 4.3 1.8l-2.1 2.1a3.1 3.1 0 0 0-4.4 0l-2.1-2.1A6 6 0 0 1 12 11zm0 5 2.1 2.1L12 20.2 9.9 18.1 12 16z"/></svg>
+          <svg viewBox="0 0 26 24" fill="none"><rect x="1" y="6" width="20" height="12" rx="3.5" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="8" width="15" height="8" rx="1.6" fill="currentColor"/><path d="M23 10v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </span>
+      </div>
+
+      <div class="stage" id="stage"><!-- screens injected here --></div>
+
+      <!-- TAB BAR -->
+      <div class="tabbar" id="tabbar" style="display:none">
+        <div class="tab" data-tab="home" onclick="go('home')">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>Home</div>
+        <div class="tab" data-tab="notifications" onclick="go('notifications')">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M10 19a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>Alerts</div>
+        <div class="tab" data-tab="help" onclick="go('help')">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4 1.8c0 1.6-2 2-2 3.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="11.5" cy="17.5" r="1.1" fill="currentColor"/></svg>Help</div>
+        <div class="tab" data-tab="profile" onclick="go('profile')">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.6" stroke="currentColor" stroke-width="1.9"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>You</div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="pitch-foot">
+    Interactive design prototype — every button navigates. Maps and data are illustrative.
+    <div class="foot-pills">
+      <span>15 screens</span><span>Driver + Passenger flows</span><span>Email-verified onboarding</span><span>Admin console</span><span>2-colour system</span>
+    </div>
+  </footer>
+</div>
+
+<!-- ============================================================
+     SCREEN TEMPLATES
+     ============================================================ -->
+<script id="screens" type="text/template">
+
+<!-- ███ SPLASH ███ -->
+<section class="screen splash" data-id="splash" data-dark="1" data-notabs="1">
+  <div class="top">
+    <svg class="route-mark" viewBox="0 0 120 120" fill="none">
+      <circle cx="60" cy="60" r="58" stroke="#1C3552" stroke-width="2"/>
+      <path d="M28 84c14 0 12-48 32-48s18 48 32 48" stroke="#12B981" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="28" cy="84" r="9" fill="#0F1B2D" stroke="#12B981" stroke-width="4"/>
+      <circle cx="92" cy="84" r="9" fill="#12B981"/>
+      <circle cx="60" cy="36" r="6" fill="#fff"/>
+    </svg>
+    <div class="eyebrow" style="color:#12B981">Verified commuting</div>
+    <h1 style="font-size:34px;margin:14px 0 12px">Get there together,<br>with people you trust</h1>
+    <p style="color:#9fb1c6;font-size:15px;line-height:1.55;max-width:300px">Carpool with verified colleagues from your own company. No strangers. Same route, shared ride.</p>
+  </div>
+  <div style="padding:0 26px 46px">
+    <button class="btn btn-primary" onclick="go('signin')">Get started
+      <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="#04130d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <p class="note" style="color:#7f93ab">Already a member? <span class="legal-link" onclick="go('signin')">Sign in</span></p>
+  </div>
+</section>
+
+<!-- ███ SIGN IN ███ -->
+<section class="screen" data-id="signin" data-notabs="1">
+  <div class="screen-body pad">
+    <div class="topbar"><div class="iconbtn" onclick="go('splash')"><svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+    <div class="eyebrow">Step 1 of 2</div>
+    <h1 style="margin:10px 0 8px">Use your work email</h1>
+    <p class="muted" style="font-size:14.5px;line-height:1.5;margin-bottom:26px">We verify your company domain so every member is a real colleague — never the general public.</p>
+
+    <div class="field">
+      <label>Work email</label>
+      <div class="input-icon">
+        <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="m4 7 8 6 8-6" stroke="currentColor" stroke-width="1.7"/></svg>
+        <input class="input" value="aanya.rao@northwind.co" />
+      </div>
+    </div>
+
+    <div class="card flat row" style="gap:12px;margin:6px 0 22px;background:var(--signal-tint);border-color:#cdeede">
+      <span class="verified" style="width:22px;height:22px"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div>
+        <div style="font-weight:700;font-size:13.5px">Northwind Logistics — recognised</div>
+        <div class="tiny muted">412 colleagues already on WendMe</div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="go('verify')">Send verification code</button>
+    <p class="note">By continuing you agree to our <span class="legal-link" onclick="go('help')">Terms</span> & <span class="legal-link" onclick="go('help')">Privacy Policy</span>.</p>
+  </div>
+</section>
+
+<!-- ███ VERIFY OTP ███ -->
+<section class="screen" data-id="verify" data-notabs="1">
+  <div class="screen-body pad">
+    <div class="topbar"><div class="iconbtn" onclick="go('signin')"><svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+    <div class="eyebrow">Step 2 of 2</div>
+    <h1 style="margin:10px 0 8px">Enter the code</h1>
+    <p class="muted" style="font-size:14.5px;line-height:1.5;margin-bottom:24px">We sent a 6-digit code to<br><b style="color:var(--ink)">aanya.rao@northwind.co</b></p>
+
+    <div class="otp">
+      <div class="box fill">4</div><div class="box fill">9</div><div class="box fill">1</div>
+      <div class="box fill">3</div><div class="box">_</div><div class="box">_</div>
+    </div>
+    <p class="tiny muted" style="margin:14px 0 26px">Didn’t get it? <span class="legal-link">Resend in 0:24</span></p>
+
+    <button class="btn btn-primary" onclick="go('role')">Verify & continue</button>
+
+    <div class="card flat" style="margin-top:24px">
+      <div class="row" style="gap:10px">
+        <svg viewBox="0 0 24 24" fill="none" style="width:20px;height:20px;color:var(--signal-deep)"><path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="tiny" style="font-weight:600">Your email is only used to confirm you work here. It’s never shared with other riders.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ███ ROLE SELECT ███ -->
+<section class="screen" data-id="role" data-notabs="1">
+  <div class="screen-body pad">
+    <div style="padding-top:14px"></div>
+    <div class="chip" style="margin-bottom:16px"><span class="verified"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified · Northwind</div>
+    <h1 style="margin-bottom:8px">How are you<br>commuting today?</h1>
+    <p class="muted" style="font-size:14.5px;margin-bottom:24px">Switch any time — most members do both.</p>
+
+    <div class="role-card" style="margin-bottom:16px" onclick="go('home')">
+      <div class="role-ic"><svg viewBox="0 0 24 24" fill="none"><path d="M4 16l1.5-5A2 2 0 0 1 7.4 9.5h9.2a2 2 0 0 1 1.9 1.5L20 16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16h16v3a1 1 0 0 1-1 1h-2v-2H7v2H5a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></div>
+      <div class="spread"><h2>I’m driving</h2><span class="chip">Offer seats</span></div>
+      <p class="muted tiny" style="margin-top:8px;line-height:1.5">Publish your route and pick up colleagues heading the same way.</p>
+    </div>
+
+    <div class="role-card" onclick="go('find')">
+      <div class="role-ic"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.9"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></div>
+      <div class="spread"><h2>I need a ride</h2><span class="chip">Find a driver</span></div>
+      <p class="muted tiny" style="margin-top:8px;line-height:1.5">Tell us where you’re going and match with a trusted driver nearby.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ███ HOME ███ -->
+<section class="screen has-tabs" data-id="home" data-dark="1">
+  <div class="dhead">
+    <div class="spread">
+      <div>
+        <div class="muted tiny" style="font-weight:600">Good morning</div>
+        <h2 style="color:#fff;margin-top:2px">Aanya R.</h2>
+      </div>
+      <div class="avatar" style="background:#1C3552;color:#fff">AR</div>
+    </div>
+    <div class="card" style="margin-top:18px;background:#15263f;border-color:#23395a">
+      <div class="spread">
+        <div class="row" style="gap:10px">
+          <span class="dotpulse"><i></i></span>
+          <div style="color:#fff;font-weight:700;font-size:14px">Your usual ride leaves at 8:40</div>
+        </div>
+      </div>
+      <p class="tiny" style="color:#9fb1c6;margin:8px 0 14px">Home → Northwind HQ · 22 min · 3 colleagues going your way</p>
+      <button class="btn btn-primary btn-sm" style="width:100%" onclick="go('find')">Find today’s ride</button>
+    </div>
+  </div>
+
+  <div class="screen-body pad" style="padding-top:18px">
+    <h3 style="margin-bottom:12px">What do you want to do?</h3>
+    <div class="row" style="gap:12px;margin-bottom:22px">
+      <div class="card flat" style="flex:1;cursor:pointer;text-align:center;padding:20px 12px" onclick="go('offer')">
+        <div class="role-ic" style="margin:0 auto 10px"><svg viewBox="0 0 24 24" fill="none"><path d="M4 16l1.5-5A2 2 0 0 1 7.4 9.5h9.2a2 2 0 0 1 1.9 1.5L20 16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16h16v3a1 1 0 0 1-1 1h-2v-2H7v2H5a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></div>
+        <div style="font-weight:700;font-size:14px">Offer a ride</div>
+      </div>
+      <div class="card flat" style="flex:1;cursor:pointer;text-align:center;padding:20px 12px" onclick="go('find')">
+        <div class="role-ic" style="margin:0 auto 10px"><svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.9"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></div>
+        <div style="font-weight:700;font-size:14px">Find a ride</div>
+      </div>
+    </div>
+
+    <div class="spread" style="margin-bottom:12px"><h3>Drivers near you now</h3><span class="chip neutral">3 active</span></div>
+
+    <div class="card flat" style="margin-bottom:12px;cursor:pointer" onclick="go('match')">
+      <div class="row">
+        <div class="avatar">KM</div>
+        <div style="flex:1">
+          <div class="row" style="gap:6px"><span style="font-weight:700;font-size:14.5px">Karan M.</span><span class="verified"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+          <div class="tiny muted">★ 4.9 · Northwind · leaving 8:35</div>
+        </div>
+        <span class="chip">2 km</span>
+      </div>
+    </div>
+    <div class="card flat" style="margin-bottom:12px;cursor:pointer" onclick="go('match')">
+      <div class="row">
+        <div class="avatar">DJ</div>
+        <div style="flex:1">
+          <div class="row" style="gap:6px"><span style="font-weight:700;font-size:14.5px">Devon J.</span><span class="verified"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+          <div class="tiny muted">★ 4.8 · Northwind · leaving 8:50</div>
+        </div>
+        <span class="chip neutral">3.4 km</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ███ DRIVER: OFFER A RIDE ███ -->
+<section class="screen" data-id="offer" data-notabs="1">
+  <div class="screen-body pad">
+    <div class="topbar"><div class="iconbtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>Offer a ride</h2></div>
+
+    <div class="map" style="margin-bottom:18px;height:188px">
+      <svg viewBox="0 0 360 188" preserveAspectRatio="xMidYMid slice">
+        <rect width="360" height="188" fill="#e3e9f0"/>
+        <g stroke="#cfd8e3" stroke-width="2">
+          <path d="M0 50H360M0 120H360M70 0V188M180 0V188M290 0V188"/>
+        </g>
+        <rect x="20" y="60" width="40" height="48" fill="#d4dde7"/><rect x="200" y="20" width="70" height="20" fill="#d4dde7"/><rect x="100" y="130" width="60" height="40" fill="#d4dde7"/>
+        <path d="M48 150 C 90 140, 90 70, 150 60 S 250 70, 312 38" stroke="#12B981" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <circle cx="48" cy="150" r="8" fill="#0F1B2D"/><circle cx="48" cy="150" r="3" fill="#fff"/>
+        <circle cx="312" cy="38" r="8" fill="#12B981"/>
+      </svg>
+      <div class="map-tag" style="left:14px;bottom:14px">Home</div>
+      <div class="map-tag" style="right:14px;top:14px;background:#12B981;color:#04130d">Northwind HQ</div>
+    </div>
+
+    <div class="field"><label>From</label><div class="input-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="11" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z" stroke="currentColor" stroke-width="1.8"/></svg><input class="input" value="14 Maple Drive, Indiranagar"/></div></div>
+    <div class="field"><label>To</label><div class="input-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M5 21V4l7 2 7-2v12l-7 2-7-2z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><input class="input" value="Northwind HQ, Whitefield"/></div></div>
+
+    <div class="row" style="gap:12px">
+      <div class="field" style="flex:1"><label>Departure</label><input class="input data" value="8:40 AM"/></div>
+      <div class="field" style="flex:1"><label>Seats open</label><input class="input data" value="3"/></div>
+    </div>
+
+    <div class="card flat spread" style="margin:6px 0 18px">
+      <div><div style="font-weight:700;font-size:14px">Route</div><div class="tiny muted">via ORR · 18.2 km</div></div>
+      <span class="chip"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>22 min</span>
+    </div>
+
+    <button class="btn btn-primary" onclick="go('live')">Publish ride</button>
+  </div>
+</section>
+
+<!-- ███ DRIVER: LIVE RIDE ███ -->
+<section class="screen" data-id="live" data-notabs="1">
+  <div class="map" style="height:300px;border-radius:0">
+    <svg viewBox="0 0 392 300" preserveAspectRatio="xMidYMid slice">
+      <rect width="392" height="300" fill="#dde6ee"/>
+      <g stroke="#cdd8e4" stroke-width="2"><path d="M0 90H392M0 200H392M120 0V300M260 0V300"/></g>
+      <rect x="20" y="100" width="70" height="60" fill="#d2dce7"/><rect x="290" y="40" width="60" height="40" fill="#d2dce7"/>
+      <path d="M40 250 C 120 230, 120 120, 200 110 S 320 110, 360 60" stroke="#12B981" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <circle cx="40" cy="250" r="9" fill="#0F1B2D"/><circle cx="40" cy="250" r="3.4" fill="#fff"/>
+      <circle cx="360" cy="60" r="9" fill="#12B981"/>
+      <g transform="translate(196 110)"><circle r="13" fill="#0F1B2D"/><path d="M-4 4l1-3.5A1.4 1.4 0 0 1-1.6-.5h3.2A1.4 1.4 0 0 1 3 .5L4 4M-4 4h8v2.2a.7.7 0 0 1-.7.7H-1v-1.4h-2v1.4h-1.3a.7.7 0 0 1-.7-.7z" fill="#12B981" stroke="#12B981" stroke-width=".5" stroke-linejoin="round"/></g>
+    </svg>
+    <div class="statusbar on-dark" style="z-index:2"></div>
+    <div class="map-tag" style="left:50%;top:64px;transform:translateX(-50%);background:#0F1B2D;color:#fff"><span class="dotpulse" style="width:9px;height:9px"><i></i></span>Pickup · Brigade Gateway</div>
+    <div class="iconbtn" style="position:absolute;top:54px;left:18px" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  </div>
+
+  <div class="screen-body pad" style="padding-top:18px;flex:1">
+    <div class="spread" style="margin-bottom:14px">
+      <div class="chip"><span class="dotpulse" style="width:9px;height:9px"><i></i></span>Ride live</div>
+      <span class="tiny data muted">RIDE #NW-2241</span>
+    </div>
+
+    <h3 style="margin-bottom:10px">2 colleagues matched</h3>
+
+    <div class="card flat" style="margin-bottom:10px">
+      <div class="row">
+        <div class="avatar">AR</div>
+        <div style="flex:1"><div style="font-weight:700;font-size:14.5px">Aanya R.</div><div class="tiny muted">Pickup 8:46 · Brigade Gateway gate</div></div>
+        <span class="chip">+4 min</span>
+      </div>
+    </div>
+    <div class="card flat" style="margin-bottom:18px">
+      <div class="row">
+        <div class="avatar">PT</div>
+        <div style="flex:1"><div style="font-weight:700;font-size:14.5px">Priya T.</div><div class="tiny muted">Pickup 8:52 · Metro Pillar 142</div></div>
+        <span class="chip neutral">+7 min</span>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" style="margin-bottom:10px" onclick="go('connect')">Open chat & navigate</button>
+    <button class="btn btn-ghost" onclick="go('home')">End ride</button>
+  </div>
+</section>
+
+<!-- ███ PASSENGER: FIND ███ -->
+<section class="screen" data-id="find" data-notabs="1">
+  <div class="screen-body pad">
+    <div class="topbar"><div class="iconbtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>Find a ride</h2></div>
+
+    <div class="card flat" style="padding:6px 0;margin-bottom:18px">
+      <div class="row pad" style="padding-top:12px;padding-bottom:10px;gap:14px">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px"><span style="width:11px;height:11px;border-radius:50%;border:3px solid var(--ink)"></span><span style="width:2px;height:22px;background:var(--line)"></span><span style="width:11px;height:11px;border-radius:3px;background:var(--signal)"></span></div>
+        <div style="flex:1">
+          <input class="input" style="border:none;padding:6px 0;background:transparent" value="14 Maple Drive (Home)"/>
+          <div class="divider" style="margin:2px 0"></div>
+          <input class="input" style="border:none;padding:6px 0;background:transparent" value="Northwind HQ, Whitefield"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="field"><label>When</label>
+      <div class="row" style="gap:10px">
+        <button class="btn btn-dark btn-sm" style="flex:1">Now</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1">8:40 AM</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1">Later</button>
+      </div>
+    </div>
+
+    <div class="card flat" style="margin:16px 0 22px;background:var(--signal-tint);border-color:#cdeede">
+      <div class="row" style="gap:10px">
+        <svg viewBox="0 0 24 24" fill="none" style="width:20px;height:20px;color:var(--signal-deep)"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="tiny" style="font-weight:600">Only Northwind colleagues will see your request.</div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="go('searching')">Search trusted drivers</button>
+  </div>
+</section>
+
+<!-- ███ PASSENGER: SEARCHING ███ -->
+<section class="screen" data-id="searching" data-dark="1" data-notabs="1">
+  <div class="map" style="height:100%;border-radius:0;background:#0F1B2D">
+    <svg viewBox="0 0 392 830" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0">
+      <rect width="392" height="830" fill="#0F1B2D"/>
+      <g stroke="#1b2c46" stroke-width="2"><path d="M0 280H392M0 480H392M140 0V830M260 0V830"/></g>
+      <circle cx="196" cy="400" r="60" fill="none" stroke="#12B981" stroke-width="2" opacity=".5"><animate attributeName="r" values="20;150" dur="2.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="2.6s" repeatCount="indefinite"/></circle>
+      <circle cx="196" cy="400" r="60" fill="none" stroke="#12B981" stroke-width="2" opacity=".5"><animate attributeName="r" values="20;150" dur="2.6s" begin="1.3s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="2.6s" begin="1.3s" repeatCount="indefinite"/></circle>
+      <circle cx="196" cy="400" r="11" fill="#12B981"/>
+      <g transform="translate(110 320)"><circle r="9" fill="#fff"/></g>
+      <g transform="translate(300 470)"><circle r="9" fill="#fff"/></g>
+    </svg>
+    <div class="statusbar on-dark" style="z-index:2"></div>
+    <div class="iconbtn" style="position:absolute;top:54px;left:18px;background:#15263f;border-color:#23395a" onclick="go('find')"><svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+
+    <div style="position:absolute;left:0;right:0;bottom:0;padding:26px 22px 40px;color:#fff;text-align:center">
+      <div class="eyebrow" style="color:#12B981">Matching</div>
+      <h1 style="color:#fff;margin:10px 0 8px">Finding the closest<br>trusted driver…</h1>
+      <p style="color:#9fb1c6;font-size:14px;margin-bottom:18px">Comparing routes and pickup distance for 3 active drivers nearby.</p>
+      <button class="btn btn-primary" onclick="go('match')">See match</button>
+    </div>
+  </div>
+</section>
+
+<!-- ███ PASSENGER: MATCH FOUND ███ -->
+<section class="screen" data-id="match" data-notabs="1">
+  <div class="map" style="height:230px;border-radius:0">
+    <svg viewBox="0 0 392 230" preserveAspectRatio="xMidYMid slice">
+      <rect width="392" height="230" fill="#dde6ee"/>
+      <g stroke="#cdd8e4" stroke-width="2"><path d="M0 80H392M0 160H392M150 0V230M280 0V230"/></g>
+      <path d="M70 180 C 150 170, 150 90, 230 80 S 330 70, 360 40" stroke="#12B981" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="2 12"/>
+      <g transform="translate(70 180)"><circle r="13" fill="#0F1B2D"/><path d="M-4 4l1-3.5A1.4 1.4 0 0 1-1.6-.5h3.2A1.4 1.4 0 0 1 3 .5L4 4M-4 4h8v2.2a.7.7 0 0 1-.7.7H-1v-1.4h-2v1.4h-1.3a.7.7 0 0 1-.7-.7z" fill="#12B981" stroke="#12B981" stroke-width=".5" stroke-linejoin="round"/></g>
+      <g transform="translate(230 80)"><circle r="11" fill="#fff" stroke="#0F1B2D" stroke-width="3"/></g>
+    </svg>
+    <div class="statusbar" style="z-index:2"></div>
+    <div class="iconbtn" style="position:absolute;top:54px;left:18px" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="map-tag" style="left:50%;top:96px;transform:translate(-50%,-50%);background:#0F1B2D;color:#fff"><span class="dotpulse" style="width:9px;height:9px"><i></i></span>Suggested pickup</div>
+  </div>
+
+  <div class="screen-body pad" style="padding-top:18px">
+    <div class="chip" style="margin-bottom:14px">Best match · closest pickup</div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="row" style="margin-bottom:14px">
+        <div class="avatar lg">KM</div>
+        <div style="flex:1">
+          <div class="row" style="gap:6px"><span style="font-weight:800;font-size:17px">Karan M.</span><span class="verified"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+          <div class="tiny muted">★ 4.9 (128) · Northwind · 3 yrs</div>
+        </div>
+        <div style="text-align:right"><div class="data" style="font-weight:800;font-size:18px">8:46</div><div class="tiny muted">pickup</div></div>
+      </div>
+      <div class="divider"></div>
+      <div class="spread tiny" style="font-weight:600">
+        <span>🚗 Honda City · Silver</span><span class="data">KA 01 · 4U 2241</span>
+      </div>
+    </div>
+
+    <div class="card flat" style="margin-bottom:14px">
+      <div class="spread" style="margin-bottom:6px"><h3>Pickup point</h3><span class="chip neutral">3 min walk</span></div>
+      <p class="tiny muted">Brigade Gateway main gate — on Karan’s route, 220 m from you. Drop-off at Northwind HQ.</p>
+    </div>
+
+    <div class="row" style="gap:12px;margin-bottom:14px">
+      <div class="stat" style="flex:1;text-align:center"><div class="n data">22m</div><div class="l">Total trip</div></div>
+      <div class="stat" style="flex:1;text-align:center"><div class="n data">220m</div><div class="l">Your walk</div></div>
+      <div class="stat" style="flex:1;text-align:center"><div class="n data">+4m</div><div class="l">Karan detour</div></div>
+    </div>
+
+    <button class="btn btn-primary" onclick="go('connect')">Request to join</button>
+  </div>
+</section>
+
+<!-- ███ COORDINATE / CONNECT ███ -->
+<section class="screen" data-id="connect" data-notabs="1">
+  <div class="screen-body pad" style="padding-top:58px">
+    <div class="topbar" style="padding-bottom:10px">
+      <div class="iconbtn" onclick="go('match')"><svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="avatar" style="width:38px;height:38px">KM</div>
+      <div style="flex:1"><div class="row" style="gap:5px"><span style="font-weight:700;font-size:14.5px">Karan M.</span><span class="verified"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="tiny" style="color:var(--signal-deep);font-weight:700">On the way · 4 min</div></div>
+      <div class="iconbtn"><svg viewBox="0 0 24 24" fill="none"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 5 5L16 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div>
+    </div>
+
+    <div class="card flat" style="background:var(--signal-tint);border-color:#cdeede;margin-bottom:16px">
+      <div class="spread"><div><div style="font-weight:700;font-size:13.5px">Confirmed pickup</div><div class="tiny muted">Brigade Gateway main gate · 8:46 AM</div></div><span class="chip">Locked in</span></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px">
+      <div class="bubble them">Hi Aanya! I’ll be in a silver Honda City. See you at the main gate 👍</div>
+      <div class="bubble me">Perfect, I’m walking down now — wearing a navy jacket.</div>
+      <div class="bubble them">Got it. Running 2 min early, no rush.</div>
+    </div>
+
+    <div class="timeline" style="margin-bottom:18px">
+      <div class="tl done"><div style="font-weight:700;font-size:13.5px">Request accepted</div><div class="tiny muted">8:31 AM</div></div>
+      <div class="tl now"><div style="font-weight:700;font-size:13.5px">Driver en route to pickup</div><div class="tiny muted">ETA 8:46 AM</div></div>
+      <div class="tl"><div style="font-weight:700;font-size:13.5px">Arrive at Northwind HQ</div><div class="tiny muted">~9:08 AM</div></div>
+    </div>
+
+    <div class="row" style="gap:10px;padding-bottom:20px">
+      <input class="input" style="flex:1" placeholder="Message Karan…"/>
+      <button class="btn btn-primary" style="width:auto;padding:14px 18px">Send</button>
+    </div>
+  </div>
+</section>
+
+<!-- ███ NOTIFICATIONS ███ -->
+<section class="screen has-tabs" data-id="notifications">
+  <div class="screen-body pad" style="padding-top:62px">
+    <h1 style="margin-bottom:6px">Alerts</h1>
+    <p class="muted tiny" style="margin-bottom:20px">Matches, pickups and ride updates.</p>
+
+    <div class="card flat" style="margin-bottom:10px;border-left:3px solid var(--signal)">
+      <div class="row" style="gap:12px"><div class="role-ic" style="width:42px;height:42px;margin:0"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div style="flex:1"><div style="font-weight:700;font-size:14px">Match found — Karan M.</div><div class="tiny muted">Pickup 8:46 · Brigade Gateway · tap to connect</div></div></div>
+    </div>
+    <div class="card flat" style="margin-bottom:10px">
+      <div class="row" style="gap:12px"><div class="avatar" style="width:42px;height:42px">PT</div>
+        <div style="flex:1"><div style="font-weight:700;font-size:14px">Priya joined your ride</div><div class="tiny muted">Yesterday · You drove · ★ Rate Priya</div></div></div>
+    </div>
+    <div class="card flat" style="margin-bottom:10px">
+      <div class="row" style="gap:12px"><div class="role-ic" style="width:42px;height:42px;margin:0;background:#EEF1F6"><svg viewBox="0 0 24 24" fill="none" style="color:var(--slate)"><path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></div>
+        <div style="flex:1"><div style="font-weight:700;font-size:14px">3 new colleagues verified</div><div class="tiny muted">Mon · Northwind now has 412 members</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ███ PROFILE ███ -->
+<section class="screen has-tabs" data-id="profile" data-dark="1">
+  <div class="dhead" style="text-align:center;padding-bottom:30px">
+    <div class="avatar lg" style="margin:0 auto 12px;background:#1C3552;color:#fff">AR</div>
+    <div class="row" style="justify-content:center;gap:7px"><h2 style="color:#fff">Aanya Rao</h2><span class="verified"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+    <div class="tiny" style="color:#9fb1c6;margin-top:3px">aanya.rao@northwind.co · ★ 4.9</div>
+  </div>
+
+  <div class="screen-body pad" style="padding-top:18px">
+    <div class="row" style="gap:10px;margin-bottom:18px">
+      <div class="stat" style="flex:1;text-align:center"><div class="n data">86</div><div class="l">Rides shared</div></div>
+      <div class="stat" style="flex:1;text-align:center"><div class="n data">312kg</div><div class="l">CO₂ saved</div></div>
+      <div class="stat" style="flex:1;text-align:center"><div class="n data">₹14k</div><div class="l">Fuel saved</div></div>
+    </div>
+
+    <div class="card flat" style="margin-bottom:14px">
+      <div class="spread"><div><div style="font-weight:700;font-size:14px">Driving mode</div><div class="tiny muted">Offer seats on your commute</div></div>
+        <span style="width:46px;height:27px;background:var(--signal);border-radius:999px;position:relative;display:inline-block"><span style="position:absolute;right:3px;top:3px;width:21px;height:21px;background:#fff;border-radius:50%"></span></span></div>
+    </div>
+
+    <div class="card flat" style="padding:0;margin-bottom:14px">
+      <div class="spread pad" style="padding:15px;cursor:pointer" onclick="go('admin')"><span style="font-weight:600;font-size:14px">Admin console</span><span class="chip neutral">Org owner</span></div>
+      <div class="divider" style="margin:0"></div>
+      <div class="spread pad" style="padding:15px;cursor:pointer" onclick="go('help')"><span style="font-weight:600;font-size:14px">Help & FAQ</span><svg viewBox="0 0 24 24" fill="none" style="width:18px;height:18px;color:var(--slate-2)"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div class="divider" style="margin:0"></div>
+      <div class="spread pad" style="padding:15px;cursor:pointer" onclick="go('help')"><span style="font-weight:600;font-size:14px">Privacy & security</span><svg viewBox="0 0 24 24" fill="none" style="width:18px;height:18px;color:var(--slate-2)"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+    </div>
+
+    <button class="btn btn-ghost" onclick="go('splash')">Sign out</button>
+  </div>
+</section>
+
+<!-- ███ ADMIN ███ -->
+<section class="screen" data-id="admin" data-notabs="1">
+  <div class="screen-body pad" style="padding-top:58px">
+    <div class="topbar"><div class="iconbtn" onclick="go('profile')"><svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><h2>Admin console</h2><div class="tiny muted">Northwind Logistics</div></div></div>
+
+    <div class="row" style="gap:10px;margin-bottom:10px">
+      <div class="stat" style="flex:1"><div class="l">Verified members</div><div class="n data">412</div><div class="d up">▲ 18 this week</div></div>
+      <div class="stat" style="flex:1"><div class="l">Rides this month</div><div class="n data">1,284</div><div class="d up">▲ 23%</div></div>
+    </div>
+    <div class="row" style="gap:10px;margin-bottom:18px">
+      <div class="stat" style="flex:1"><div class="l">Active now</div><div class="n data">37</div><div class="d muted">11 drivers</div></div>
+      <div class="stat" style="flex:1"><div class="l">Match rate</div><div class="n data">91%</div><div class="d up">▲ 4 pts</div></div>
+    </div>
+
+    <h3 style="margin-bottom:10px">Rides — last 7 days</h3>
+    <div class="card flat" style="margin-bottom:18px;padding:16px">
+      <svg viewBox="0 0 300 110" style="width:100%">
+        <g fill="#12B981">
+          <rect x="6"  y="50" width="30" height="60" rx="4"/><rect x="48" y="34" width="30" height="76" rx="4"/><rect x="90" y="42" width="30" height="68" rx="4"/><rect x="132" y="22" width="30" height="88" rx="4"/><rect x="174" y="30" width="30" height="80" rx="4"/>
+        </g>
+        <g fill="#cfd8e3"><rect x="216" y="58" width="30" height="52" rx="4"/><rect x="258" y="66" width="30" height="44" rx="4"/></g>
+      </svg>
+      <div class="spread tiny muted data" style="margin-top:6px"><span>Mon</span><span>Wed</span><span>Fri</span><span>Sun</span></div>
+    </div>
+
+    <div class="spread" style="margin-bottom:10px"><h3>Member management</h3><span class="chip neutral">Filter</span></div>
+    <div class="card flat" style="padding:0">
+      <div class="spread pad" style="padding:14px"><div class="row" style="gap:10px"><div class="avatar" style="width:38px;height:38px">KM</div><div><div style="font-weight:700;font-size:13.5px">Karan M.</div><div class="tiny muted">Driver · ★ 4.9</div></div></div><span class="chip">Active</span></div>
+      <div class="divider" style="margin:0"></div>
+      <div class="spread pad" style="padding:14px"><div class="row" style="gap:10px"><div class="avatar" style="width:38px;height:38px">RS</div><div><div style="font-weight:700;font-size:13.5px">Rohan S.</div><div class="tiny muted">Pending domain check</div></div></div><span class="chip" style="background:#FDF1DD;color:#A86A12">Review</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ███ HELP / PRIVACY ███ -->
+<section class="screen has-tabs" data-id="help">
+  <div class="screen-body pad" style="padding-top:62px">
+    <h1 style="margin-bottom:6px">Help & trust</h1>
+    <p class="muted tiny" style="margin-bottom:20px">Answers, privacy and how we keep WendMe safe.</p>
+
+    <div class="card flat" style="background:var(--signal-tint);border-color:#cdeede;margin-bottom:18px">
+      <div class="row" style="gap:12px">
+        <svg viewBox="0 0 24 24" fill="none" style="width:26px;height:26px;color:var(--signal-deep)"><path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div><div style="font-weight:700;font-size:14px">Verified-only community</div><div class="tiny muted">Every member is confirmed against a company email domain.</div></div>
+      </div>
+    </div>
+
+    <div class="faq"><div class="q">Who can see my rides?<svg viewBox="0 0 24 24" fill="none" style="width:18px;height:18px;color:var(--slate-2)"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><div class="a">Only verified colleagues from your organisation. Your home address is never shown — only the agreed pickup point.</div></div>
+    <div class="faq"><div class="q">How is the closest driver chosen?<svg viewBox="0 0 24 24" fill="none" style="width:18px;height:18px;color:var(--slate-2)"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><div class="a">We compare each active driver’s route, your walking distance to a pickup point, and the timing fit — then suggest the lowest combined effort match.</div></div>
+    <div class="faq"><div class="q">Can I be both a driver and passenger?<svg viewBox="0 0 24 24" fill="none" style="width:18px;height:18px;color:var(--slate-2)"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><div class="a">Yes. Toggle driving mode in your profile any time — most members switch depending on the day.</div></div>
+    <div class="faq"><div class="q">What data do you store?<svg viewBox="0 0 24 24" fill="none" style="width:18px;height:18px;color:var(--slate-2)"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><div class="a">Your work email (for verification), trip history, and ratings. Live location is shared only during an active ride and deleted afterwards.</div></div>
+
+    <div class="row" style="gap:10px;margin-top:10px">
+      <button class="btn btn-ghost btn-sm" style="flex:1">Privacy policy</button>
+      <button class="btn btn-ghost btn-sm" style="flex:1">Contact support</button>
+    </div>
+  </div>
+</section>
+
+</script>
+
+<script>
+(function(){
+  const stage = document.getElementById('stage');
+  const tpl = document.getElementById('screens').innerHTML;
+  stage.innerHTML = tpl;
+
+  const screens = [...stage.querySelectorAll('.screen')];
+  const tabbar = document.getElementById('tabbar');
+  const statusbar = document.getElementById('statusbar');
+  const picker = document.getElementById('picker');
+
+  const labels = {
+    splash:'Splash', signin:'Sign in — work email', verify:'Email verification',
+    role:'Role select', home:'Home', offer:'Driver · Offer a ride', live:'Driver · Live ride',
+    find:'Passenger · Find a ride', searching:'Passenger · Matching', match:'Passenger · Match found',
+    connect:'Coordinate pickup', notifications:'Alerts', profile:'Profile', admin:'Admin console', help:'Help & privacy'
+  };
+  const order = ['splash','signin','verify','role','home','offer','live','find','searching','match','connect','notifications','profile','admin','help'];
+  order.forEach(id=>{ const o=document.createElement('option'); o.value=id; o.textContent=labels[id]; picker.appendChild(o); });
+  picker.addEventListener('change', e=>go(e.target.value));
+
+  window.go = function(id){
+    const target = screens.find(s=>s.dataset.id===id);
+    if(!target) return;
+    screens.forEach(s=>s.classList.remove('active'));
+    target.classList.add('active');
+    target.scrollTop = 0;
+    // tab bar
+    const noTabs = target.dataset.notabs==='1';
+    tabbar.style.display = noTabs ? 'none' : 'flex';
+    tabbar.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===id));
+    // status bar color
+    statusbar.classList.toggle('on-dark', target.dataset.dark==='1');
+    // hide global status bar on screens that paint their own (map full-bleed)
+    statusbar.style.opacity = (id==='live'||id==='searching'||id==='match') ? '0' : '1';
+    picker.value = id;
+  };
+
+  go('splash');
+})();
+</script>
+</body>
+</html>
