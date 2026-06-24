@@ -1,8 +1,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required by geolocator for foreground location access during an
+         active ride (docs/specs.md §4, §6 -- live driver position, pickup
+         matching). Background location is not needed for v1. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="wendme"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Google Maps API key -- value supplied via the manifestPlaceholders
+             entry in android/app/build.gradle.kts, sourced from the gitignored
+             android/local.properties (googleMaps.apiKey), mirroring
+             GOOGLE_MAPS_API_KEY in the repo-root .env. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${googleMapsApiKey}"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

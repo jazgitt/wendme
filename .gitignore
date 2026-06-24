@@ -19,3 +19,4 @@ ios/Pods/
 ios/Flutter/Flutter.framework
 ios/Flutter/Flutter.podspec
 ios/.symlinks/
+ios/ApiKeys.xcconfig

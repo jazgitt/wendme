@@ -31,6 +31,14 @@
 
   <title>wendme</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Google Maps JS API, required by google_maps_flutter's web renderer.
+       GOOGLE_MAPS_API_KEY_PLACEHOLDER mirrors GOOGLE_MAPS_API_KEY in the
+       repo-root .env -- static HTML can't read .env at runtime, so whatever
+       deploys this build (CI step, web server templating, etc.) must replace
+       the placeholder with the real key before serving. Never commit a real
+       key here. -->
+  <script src="https://maps.googleapis.com/maps/api/js?key=GOOGLE_MAPS_API_KEY_PLACEHOLDER" async></script>
 </head>
 <body>
   <!--

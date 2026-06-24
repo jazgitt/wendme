@@ -26,6 +26,18 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- Google Maps API key -- value supplied via the GOOGLE_MAPS_API_KEY
+	     build setting in the gitignored ios/ApiKeys.xcconfig (included from
+	     Debug/Release.xcconfig), mirroring GOOGLE_MAPS_API_KEY in the
+	     repo-root .env. Read by AppDelegate.swift via
+	     GMSServices.provideAPIKey(...). -->
+	<key>GMSApiKey</key>
+	<string>$(GOOGLE_MAPS_API_KEY)</string>
+	<!-- Required by geolocator for foreground location access during an
+	     active ride (docs/specs.md §4, §6 -- live driver position, pickup
+	     matching). Background location is not needed for v1. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>WendMe uses your location to show nearby drivers, track your live ride, and find the best pickup point.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

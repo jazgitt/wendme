@@ -12,7 +12,7 @@ Roadmap from the current state (auth + home onboarding slice, built on fake in-m
 
 ## Phase 0 — Infrastructure (prerequisite for everything else)
 
-**Status: in progress.**
+**Status: nearly done — one manual item left.**
 
 Done:
 - [x] Google Cloud + Supabase credentials obtained, stored in `.env` (gitignored; `.env.example` is the committed template).
@@ -23,12 +23,20 @@ Done:
 - [x] Supabase Auth restricted to email OTP only (phone/password disabled), per `docs/specs.md` §3.
 - [x] `FakeAuthRepository` replaced by a real `SupabaseAuthRepository` implementing the existing `AuthRepository` interface unchanged — `authRepositoryProvider` now returns it. `FakeAuthRepository` itself is kept around (unused in production) as a candidate test double for Phase 8.
 - [x] `test/widget_test.dart`'s smoke test now needs `Supabase.initialize()` context it doesn't have — marked `skip: true` with a comment, rather than improvising a workaround; real fix is Phase 8.
+- [x] Added `google_maps_flutter` and `geolocator` to `pubspec.yaml` (`flutter pub get` run, resolves cleanly against the existing SDK constraints).
+- [x] Platform config for the Maps API key wired (key itself still a placeholder until a real one is generated/restricted in Google Cloud Console — see below):
+  - Android: `android/app/build.gradle.kts` reads `googleMaps.apiKey` from the gitignored `android/local.properties` and exposes it as a `manifestPlaceholders["googleMapsApiKey"]`; `android/app/src/main/AndroidManifest.xml` consumes it via a `com.google.android.geo.API_KEY` meta-data tag, plus `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION` permissions for `geolocator`.
+  - iOS: new gitignored `ios/ApiKeys.xcconfig` (included from `Debug.xcconfig`/`Release.xcconfig`) defines `GOOGLE_MAPS_API_KEY`; `ios/Runner/Info.plist` exposes it as `GMSApiKey` (`$(GOOGLE_MAPS_API_KEY)`) plus `NSLocationWhenInUseUsageDescription`; `ios/Runner/AppDelegate.swift` calls `GMSServices.provideAPIKey(...)` reading that Info.plist value.
+  - Web: `web/index.html` has a Google Maps JS API `<script>` tag with a `GOOGLE_MAPS_API_KEY_PLACEHOLDER` token — static HTML can't read `.env`, so whatever deploys the web build needs to template that placeholder with the real key at build/deploy time.
+  - All of the above use placeholder key values (`YOUR_GOOGLE_MAPS_API_KEY` / `GOOGLE_MAPS_API_KEY_PLACEHOLDER`) checked into gitignored files or clearly marked as templating points — no real key is hardcoded or committed anywhere. Per-platform key restrictions in Google Cloud Console (package name/SHA-1, bundle ID, HTTP referrer) still need to happen once a real key is generated — that's a Google Cloud Console action, not a code change.
+- [x] `security definer` RPC for the matching RLS gap written: `supabase/migrations/0002_matching_rls.sql` adds `candidate_rides_for_passenger(...)`, scoped to org membership, applying the corridor-eligibility constraints from `docs/specs.md` §6.1 (live + open seats, same org, route within a passenger-supplied corridor radius via PostGIS `ST_DWithin`, departure time within a tolerance window). **Not run against the live Supabase project** — written but not executed, per instructions; run it manually via the SQL Editor like `0001_init_schema.sql` was.
 
 Still to do in this phase:
-- [ ] Add `google_maps_flutter`, `geolocator`; platform config (`AndroidManifest.xml`, `Info.plist`, web `index.html`) for the Maps API key, with per-platform key restrictions in Google Cloud Console (package name/SHA-1, bundle ID, HTTP referrer).
-- [ ] Switch the primary dev/run target from Chrome to an Android emulator (Maps + location behave more realistically there than in the web Maps JS embed).
-- [ ] Open item flagged in the migration: RLS policies for `rides`/`ride_matches` currently only cover "select within my org" / "own rows" — the matching feature (Phase 2) will need a dedicated policy or a `security definer` RPC function once the matching query itself is designed, since passengers need to see *candidate* rides they don't own.
-- [ ] Manually verify the real OTP email flow end-to-end (sign in with a real work email, receive the code, verify) — not yet done from this session, since it requires an inbox I don't have access to.
+- [ ] Manually verify the real OTP email flow end-to-end (sign in with a real work email, receive the code, verify) — still not done, since it requires an inbox not available in this session.
+- [ ] Generate a real Google Maps API key per platform and apply Google Cloud Console restrictions (package name + SHA-1 for Android, bundle ID for iOS, HTTP referrer for web), then drop it into `android/local.properties` / `ios/ApiKeys.xcconfig` / the web deploy templating step (not `.env` directly for native — Gradle/Xcode can't read it, see above).
+- [ ] Run `supabase/migrations/0002_matching_rls.sql` against the live Supabase project (SQL Editor), same manual step as `0001_init_schema.sql`.
+
+**Recommended dev workflow change**: once a real Maps key is in place, switch the primary dev/run target from Chrome to an Android emulator. Maps and location behave more realistically there than in the web Maps JS embed — `geolocator`'s permission prompts, GPS mocking via the emulator's extended controls, and `google_maps_flutter`'s native rendering all match real-device behavior much more closely than the web renderer (which uses the JS Maps API and a browser geolocation API with different permission semantics). This is a local developer-machine decision (which device/emulator to run against) rather than a code change, so it isn't something to execute as part of this task — just noting it here for whoever picks up Phase 1.
 
 ## Phase 1 — Driver flow (`docs/specs.md` §4)
 
