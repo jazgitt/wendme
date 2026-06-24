@@ -33,7 +33,7 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 _Header(
                   name: member.fullName,
-                  onSignOut: () => _confirmSignOut(context, ref),
+                  onAvatarTap: () => context.push(AppRoutes.profile),
                 ),
                 const SizedBox(height: 18),
                 const _UsualRideCard(),
@@ -94,36 +94,13 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
   }
-
-  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text("You'll need to verify your work email again to sign back in."),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Sign out'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await ref.read(sessionProvider.notifier).signOut();
-    }
-  }
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.name, required this.onSignOut});
+  const _Header({required this.name, required this.onAvatarTap});
 
   final String name;
-  final VoidCallback onSignOut;
+  final VoidCallback onAvatarTap;
 
   @override
   Widget build(BuildContext context) {
@@ -137,21 +114,16 @@ class _Header extends StatelessWidget {
             Text(name, style: AppTextStyles.h2),
           ],
         ),
-        Row(
-          children: [
-            IconButton(
-              onPressed: onSignOut,
-              tooltip: 'Sign out',
-              icon: const Icon(Icons.logout, color: AppColors.slate),
+        InkWell(
+          onTap: onAvatarTap,
+          borderRadius: BorderRadius.circular(999),
+          child: CircleAvatar(
+            backgroundColor: AppColors.inkSoft,
+            child: Text(
+              name.isNotEmpty ? name[0] : '?',
+              style: AppTextStyles.body.copyWith(color: AppColors.white),
             ),
-            CircleAvatar(
-              backgroundColor: AppColors.inkSoft,
-              child: Text(
-                name.isNotEmpty ? name[0] : '?',
-                style: AppTextStyles.body.copyWith(color: AppColors.white),
-              ),
-            ),
-          ],
+          ),
         ),
       ],
     );

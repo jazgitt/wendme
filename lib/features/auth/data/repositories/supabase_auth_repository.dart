@@ -86,6 +86,20 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Member> updatePhoneNumber({
+    required String memberId,
+    required String phoneNumber,
+  }) async {
+    final row = await _db
+        .from('members')
+        .update({'phone_number': phoneNumber})
+        .eq('id', memberId)
+        .select()
+        .single();
+    return _memberFromRow(row);
+  }
+
+  @override
   Future<Organization> getOrganization(String organizationId) async {
     final row = await _db
         .from('organizations')
