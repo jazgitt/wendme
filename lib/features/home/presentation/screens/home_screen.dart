@@ -46,9 +46,7 @@ class HomeScreen extends ConsumerWidget {
                       child: _QuickAction(
                         icon: Icons.directions_car,
                         label: 'Offer a ride',
-                        onTap: () => context.push(
-                          '${AppRoutes.comingSoon}?title=Offer a ride',
-                        ),
+                        onTap: () => context.push(AppRoutes.offerRide),
                       ),
                     ),
                     const SizedBox(width: 12),
