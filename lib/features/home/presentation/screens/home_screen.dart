@@ -74,6 +74,11 @@ class HomeScreen extends ConsumerWidget {
                 Text('Help & trust', style: AppTextStyles.h3),
                 const SizedBox(height: 12),
                 _MenuRow(
+                  label: 'Alerts',
+                  onTap: () => context.push(AppRoutes.notifications),
+                ),
+                const SizedBox(height: 10),
+                _MenuRow(
                   label: 'Help & FAQ',
                   onTap: () => context.push(AppRoutes.helpFaq),
                 ),

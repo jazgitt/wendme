@@ -9,6 +9,7 @@ import '../../features/help/presentation/screens/help_faq_screen.dart';
 import '../../features/help/presentation/screens/privacy_security_screen.dart';
 import '../../features/home/presentation/screens/coming_soon_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
+import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/rides/presentation/screens/live_ride_screen.dart';
 import '../../features/rides/presentation/screens/offer_ride_screen.dart';
 
@@ -26,6 +27,7 @@ class AppRoutes {
   static const privacySecurity = '/privacy';
   static const offerRide = '/offer-ride';
   static const liveRide = '/live-ride/:rideId';
+  static const notifications = '/notifications';
 }
 
 final appRouter = GoRouter(
@@ -78,6 +80,10 @@ final appRouter = GoRouter(
       builder: (context, state) => LiveRideScreen(
         rideId: state.pathParameters['rideId']!,
       ),
+    ),
+    GoRoute(
+      path: AppRoutes.notifications,
+      builder: (context, state) => const NotificationsScreen(),
     ),
   ],
 );
