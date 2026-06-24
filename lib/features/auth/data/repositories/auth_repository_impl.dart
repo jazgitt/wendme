@@ -45,6 +45,14 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Member> updatePhoneNumber({
+    required String memberId,
+    required String phoneNumber,
+  }) {
+    throw UnimplementedError('Pending backend integration: $_apiClient');
+  }
+
+  @override
   Future<Organization> getOrganization(String organizationId) {
     throw UnimplementedError('Pending backend integration: $_apiClient');
   }

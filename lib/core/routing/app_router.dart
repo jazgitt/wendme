@@ -9,6 +9,7 @@ import '../../features/help/presentation/screens/help_faq_screen.dart';
 import '../../features/help/presentation/screens/privacy_security_screen.dart';
 import '../../features/home/presentation/screens/coming_soon_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
+import '../../features/profile/presentation/screens/profile_screen.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -22,6 +23,7 @@ class AppRoutes {
   static const admin = '/admin';
   static const helpFaq = '/help';
   static const privacySecurity = '/privacy';
+  static const profile = '/profile';
 }
 
 final appRouter = GoRouter(
@@ -64,6 +66,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.privacySecurity,
       builder: (context, state) => const PrivacySecurityScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.profile,
+      builder: (context, state) => const ProfileScreen(),
     ),
   ],
 );

@@ -94,6 +94,36 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Member> updatePhoneNumber({
+    required String memberId,
+    required String phoneNumber,
+  }) async {
+    await Future<void>.delayed(_networkDelay);
+    final member = _currentMember;
+    if (member == null || member.id != memberId) {
+      throw Exception('No signed-in member with id $memberId.');
+    }
+    final updated = Member(
+      id: member.id,
+      organizationId: member.organizationId,
+      fullName: member.fullName,
+      workEmail: member.workEmail,
+      phoneNumber: phoneNumber,
+      photoUrl: member.photoUrl,
+      isOrgAdmin: member.isOrgAdmin,
+      isDrivingModeEnabled: member.isDrivingModeEnabled,
+      domainStatus: member.domainStatus,
+      rating: member.rating,
+      ridesSharedCount: member.ridesSharedCount,
+      co2SavedKg: member.co2SavedKg,
+      fuelSavedAmount: member.fuelSavedAmount,
+      createdAt: member.createdAt,
+    );
+    _currentMember = updated;
+    return updated;
+  }
+
+  @override
   Future<Organization> getOrganization(String organizationId) async {
     await Future<void>.delayed(_networkDelay);
     if (organizationId != _northwind.id) {

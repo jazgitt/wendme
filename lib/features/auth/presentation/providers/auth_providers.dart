@@ -40,6 +40,17 @@ class SessionNotifier extends AsyncNotifier<Member?> {
     state = AsyncData(updated);
   }
 
+  Future<void> updatePhoneNumber(String phoneNumber) async {
+    final current = state.value;
+    if (current == null) return;
+    final repository = ref.read(authRepositoryProvider);
+    final updated = await repository.updatePhoneNumber(
+      memberId: current.id,
+      phoneNumber: phoneNumber,
+    );
+    state = AsyncData(updated);
+  }
+
   Future<void> signOut() async {
     await ref.read(authRepositoryProvider).signOut();
     state = const AsyncData(null);

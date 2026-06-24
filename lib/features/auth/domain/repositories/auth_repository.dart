@@ -20,5 +20,13 @@ abstract class AuthRepository {
     required bool enabled,
   });
 
+  /// Stores [phoneNumber] for in-app masked calling only (docs/specs.md §3,
+  /// §7) — never used for OTP/authentication and never shown to other
+  /// members directly.
+  Future<Member> updatePhoneNumber({
+    required String memberId,
+    required String phoneNumber,
+  });
+
   Future<Organization> getOrganization(String organizationId);
 }
