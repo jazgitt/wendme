@@ -12,6 +12,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/entities/ride.dart';
 import '../providers/rides_providers.dart';
+import '../widgets/pending_requests_sheet.dart';
 
 /// Driver flow — live ride (docs/specs.md §4 steps 6-7). Full-bleed map with
 /// the driver's live position and route, the ride id banner, a list of
@@ -225,7 +226,9 @@ class _LiveRideBody extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
+                _PendingRequestsButton(rideId: ride.id),
+                const SizedBox(height: 10),
                 Expanded(
                   child: _MatchedPassengersList(rideId: ride.id),
                 ),
@@ -253,9 +256,9 @@ class _LiveRideBody extends ConsumerWidget {
 }
 
 /// Confirmed passenger matches for this ride, queried directly from
-/// `ride_matches` (docs/specs.md §6.4) since the matching feature itself
-/// (Phase 2) hasn't been built yet — this just displays whatever's there,
-/// which is expected to be empty for now.
+/// `ride_matches` (docs/specs.md §6.4). Requested-but-unconfirmed matches
+/// are surfaced separately via [_PendingRequestsButton]/
+/// PendingRequestsSheet (docs/specs.md §7 step 2).
 class _MatchedPassengersList extends ConsumerWidget {
   const _MatchedPassengersList({required this.rideId});
 
@@ -330,6 +333,32 @@ class _MatchedPassengersList extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// Opens [PendingRequestsSheet] for this ride, badged with the current
+/// count of requested-but-unresponded matches (docs/specs.md §7 step 2).
+class _PendingRequestsButton extends ConsumerWidget {
+  const _PendingRequestsButton({required this.rideId});
+
+  final String rideId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pendingAsync = ref.watch(pendingRequestsProvider(rideId));
+    final count = pendingAsync.value?.length ?? 0;
+
+    return OutlinedButton(
+      onPressed: () => showPendingRequestsSheet(context, rideId),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.person_add_alt, size: 18),
+          const SizedBox(width: 8),
+          Text(count > 0 ? 'Pending requests ($count)' : 'Pending requests'),
+        ],
+      ),
     );
   }
 }

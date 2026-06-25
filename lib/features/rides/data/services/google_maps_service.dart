@@ -89,16 +89,32 @@ class GoogleMapsService {
   }
 
   /// Computes the driving route from [origin] to [destination] per
-  /// docs/specs.md §4 step 4.
+  /// docs/specs.md §4 step 4. [waypoints], if provided, are routed through
+  /// in order (e.g. a passenger pickup point) before [destination] — added
+  /// additively for the driver-detour calculation in docs/specs.md §6.2
+  /// (Phase 2); existing call sites that omit it are unaffected since the
+  /// resulting `waypoints` query param is simply omitted when empty.
+  ///
+  /// Note: when [waypoints] is non-empty, the returned [RouteResult]'s
+  /// `distanceMeters`/`durationMinutes` sum across *all* legs (origin ->
+  /// waypoint(s) -> destination), not just the first leg, so the result
+  /// reflects the full via-waypoint trip.
   Future<RouteResult> getRoute({
     required GeoPoint origin,
     required GeoPoint destination,
+    List<GeoPoint> waypoints = const [],
   }) async {
-    final uri = Uri.parse(_directionsUrl).replace(queryParameters: {
+    final queryParameters = {
       'origin': '${origin.latitude},${origin.longitude}',
       'destination': '${destination.latitude},${destination.longitude}',
       'key': Env.googleMapsApiKey,
-    });
+    };
+    if (waypoints.isNotEmpty) {
+      queryParameters['waypoints'] = waypoints
+          .map((p) => '${p.latitude},${p.longitude}')
+          .join('|');
+    }
+    final uri = Uri.parse(_directionsUrl).replace(queryParameters: queryParameters);
     final response = await _client.get(uri);
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     final routes = body['routes'] as List<dynamic>?;
@@ -107,19 +123,23 @@ class GoogleMapsService {
     }
     final route = routes.first as Map<String, dynamic>;
     final legs = route['legs'] as List<dynamic>;
-    final leg = legs.first as Map<String, dynamic>;
+    var totalDistanceMeters = 0.0;
+    var totalDurationSeconds = 0.0;
+    for (final legDynamic in legs) {
+      final leg = legDynamic as Map<String, dynamic>;
+      totalDistanceMeters +=
+          ((leg['distance'] as Map<String, dynamic>)['value'] as num).toDouble();
+      totalDurationSeconds +=
+          ((leg['duration'] as Map<String, dynamic>)['value'] as num).toDouble();
+    }
     final polylinePoints = decodePolyline(
       (route['overview_polyline'] as Map<String, dynamic>)['points'] as String,
     );
     final summary = (route['summary'] as String?)?.trim();
     return RouteResult(
       polyline: polylinePoints,
-      distanceMeters: ((leg['distance'] as Map<String, dynamic>)['value'] as num)
-          .toDouble(),
-      durationMinutes:
-          (((leg['duration'] as Map<String, dynamic>)['value'] as num).toDouble() /
-                  60)
-              .round(),
+      distanceMeters: totalDistanceMeters,
+      durationMinutes: (totalDurationSeconds / 60).round(),
       summary: (summary == null || summary.isEmpty) ? 'fastest route' : summary,
     );
   }

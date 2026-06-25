@@ -119,7 +119,6 @@ class _NotificationsBody extends ConsumerWidget {
     // not exist yet in this worktree, so route by literal path string
     // rather than importing AppRoutes constants that don't exist here.
     if (notification.relatedMatchId != null) {
-      // TODO: confirm this route exists once Phase 1/2 (matching/connect) merges.
       context.push('/connect/${notification.relatedMatchId}');
     } else if (notification.relatedRideId != null) {
       // TODO: confirm this route exists once Phase 1 (live ride) merges.

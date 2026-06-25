@@ -1,13 +1,38 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/api_client_provider.dart';
+import '../../data/repositories/chat_repository_impl.dart';
+import '../../data/repositories/matching_repository_impl.dart';
+import '../../data/repositories/rating_repository_impl.dart';
 import '../../data/repositories/ride_repository_impl.dart';
+import '../../domain/entities/chat_message.dart';
+import '../../domain/entities/passenger_search.dart';
 import '../../domain/entities/ride.dart';
+import '../../domain/entities/ride_match.dart';
 import '../../domain/entities/vehicle.dart';
+import '../../domain/repositories/chat_repository.dart';
+import '../../domain/repositories/matching_repository.dart';
+import '../../domain/repositories/rating_repository.dart';
 import '../../domain/repositories/ride_repository.dart';
 
 final rideRepositoryProvider = Provider<RideRepository>((ref) {
   return RideRepositoryImpl(ref.read(apiClientProvider));
+});
+
+/// See docs/specs.md §6-§7 (matching/coordination) — Phase 2.
+final matchingRepositoryProvider = Provider<MatchingRepository>((ref) {
+  return MatchingRepositoryImpl(
+    ref.read(apiClientProvider),
+    rideRepository: ref.read(rideRepositoryProvider),
+  );
+});
+
+final chatRepositoryProvider = Provider<ChatRepository>((ref) {
+  return ChatRepositoryImpl(ref.read(apiClientProvider));
+});
+
+final ratingRepositoryProvider = Provider<RatingRepository>((ref) {
+  return RatingRepositoryImpl(ref.read(apiClientProvider));
 });
 
 /// Vehicles owned by [memberId] — see supabase/migrations/0001_init_schema.sql
@@ -77,4 +102,67 @@ final memberVehiclesProvider = AsyncNotifierProvider.autoDispose
 /// [RideRepository.watchRide] for [LiveRideScreen].
 final watchRideProvider = StreamProvider.autoDispose.family<Ride, String>(
   (ref, rideId) => ref.read(rideRepositoryProvider).watchRide(rideId),
+);
+
+/// Live updates for a single match — thin wrapper around
+/// [MatchingRepository.watchMatch] for [MatchFoundScreen]/[ConnectScreen].
+final watchMatchProvider = StreamProvider.autoDispose.family<RideMatch, String>(
+  (ref, matchId) => ref.read(matchingRepositoryProvider).watchMatch(matchId),
+);
+
+/// In-app chat messages for a confirmed match — thin wrapper around
+/// [ChatRepository.watchMessages] for [ConnectScreen].
+final chatMessagesProvider =
+    StreamProvider.autoDispose.family<List<ChatMessage>, String>(
+  (ref, matchId) => ref.read(chatRepositoryProvider).watchMessages(matchId),
+);
+
+/// Requested-but-not-yet-responded matches for a driver's live ride, used by
+/// [PendingRequestsSheet]. Queried directly via [apiClientProvider] (same
+/// spirit as Phase 1's direct vehicles-table queries above) rather than
+/// through MatchingRepository, since this is a simple status-filtered list
+/// read, not part of the matching algorithm itself.
+final pendingRequestsProvider =
+    StreamProvider.autoDispose.family<List<Map<String, dynamic>>, String>(
+  (ref, rideId) {
+    final db = ref.read(apiClientProvider).supabase;
+    return db
+        .from('ride_matches')
+        .stream(primaryKey: ['id'])
+        .eq('ride_id', rideId)
+        .map(
+          (rows) => rows
+              .where((row) => row['status'] == 'requested')
+              .toList(),
+        );
+  },
+);
+
+/// Holds the passenger's in-progress search (built on FindRideScreen, read
+/// by SearchingScreen/MatchFoundScreen) between screens — simple shared
+/// state for a short-lived, single-flow value, same spirit as
+/// [pendingSignInEmailProvider] in auth_providers.dart.
+final passengerSearchProvider = StateProvider<PassengerSearch?>((ref) => null);
+
+/// Ranked candidates for the current [passengerSearchProvider], plus which
+/// one is currently being shown on MatchFoundScreen — holds the *ranked
+/// list* in memory so "next candidate" (on decline) doesn't require
+/// re-running findCandidates per docs/specs.md §7 step 4.
+class CandidatesNotifier extends AutoDisposeNotifier<List<RideMatch>> {
+  @override
+  List<RideMatch> build() => const [];
+
+  void setCandidates(List<RideMatch> candidates) => state = candidates;
+
+  /// Removes the first (current top) candidate, e.g. after a decline, so
+  /// the next-ranked one becomes index 0.
+  void dropFirst() {
+    if (state.isEmpty) return;
+    state = state.sublist(1);
+  }
+}
+
+final candidatesProvider =
+    AutoDisposeNotifierProvider<CandidatesNotifier, List<RideMatch>>(
+  CandidatesNotifier.new,
 );
