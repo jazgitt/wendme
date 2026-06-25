@@ -1,4 +1,6 @@
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/auth/presentation/screens/otp_verification_screen.dart';
 import '../../features/auth/presentation/screens/role_select_screen.dart';
@@ -40,8 +42,28 @@ class AppRoutes {
   static const connect = '/connect/:matchId';
 }
 
+/// Routes reachable without a signed-in session. Every other route redirects
+/// to sign-in if there's no active Supabase session — previously every
+/// route (including `/admin` and `/connect/:matchId`) was reachable while
+/// signed out, relying entirely on each screen individually (and
+/// inconsistently) checking `session == null` itself.
+const _publicRoutes = {
+  AppRoutes.splash,
+  AppRoutes.signIn,
+  AppRoutes.verify,
+  AppRoutes.roleSelect,
+};
+
+String? _authRedirect(BuildContext context, GoRouterState state) {
+  final isSignedIn = Supabase.instance.client.auth.currentSession != null;
+  final isPublicRoute = _publicRoutes.contains(state.matchedLocation);
+  if (!isSignedIn && !isPublicRoute) return AppRoutes.signIn;
+  return null;
+}
+
 final appRouter = GoRouter(
   initialLocation: AppRoutes.splash,
+  redirect: _authRedirect,
   routes: [
     GoRoute(
       path: AppRoutes.splash,

@@ -184,7 +184,7 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                 const SizedBox(height: 4),
                 Text(
                   '${member.workEmail} · ★ ${member.rating.toStringAsFixed(1)}',
-                  style: AppTextStyles.tiny.copyWith(color: const Color(0xFF9FB1C6)),
+                  style: AppTextStyles.tiny.copyWith(color: AppColors.mutedSlate),
                 ),
               ],
             ),

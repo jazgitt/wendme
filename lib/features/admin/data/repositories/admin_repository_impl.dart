@@ -160,20 +160,22 @@ class AdminRepositoryImpl implements AdminRepository {
     String organizationId,
     DateTime now,
   ) async {
-    final counts = <int>[];
-    for (var i = 6; i >= 0; i--) {
-      final dayStart = DateTime.utc(now.year, now.month, now.day - i);
-      final dayEnd = dayStart.add(const Duration(days: 1));
-      final count = await _count(
-        'rides',
-        (q) => q
-            .eq('organization_id', organizationId)
-            .gte('created_at', dayStart.toIso8601String())
-            .lt('created_at', dayEnd.toIso8601String()),
-      );
-      counts.add(count);
-    }
-    return counts;
+    // 7 independent count queries — run concurrently rather than awaiting
+    // one day at a time, since each is a separate round trip to Supabase
+    // and none depends on another's result.
+    return Future.wait(
+      List.generate(7, (i) => 6 - i).map((daysAgo) {
+        final dayStart = DateTime.utc(now.year, now.month, now.day - daysAgo);
+        final dayEnd = dayStart.add(const Duration(days: 1));
+        return _count(
+          'rides',
+          (q) => q
+              .eq('organization_id', organizationId)
+              .gte('created_at', dayStart.toIso8601String())
+              .lt('created_at', dayEnd.toIso8601String()),
+        );
+      }),
+    );
   }
 
   /// Visible for testing: the percentage change from [previous] to

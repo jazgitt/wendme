@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/services/api_client.dart';
+import '../../../../core/utils/enum_utils.dart';
 import '../../domain/entities/geo_point.dart';
 import '../../domain/entities/match_status.dart';
 import '../../domain/entities/passenger_search.dart';
@@ -11,6 +12,7 @@ import '../../domain/entities/time_mode.dart';
 import '../../domain/repositories/matching_repository.dart';
 import '../../domain/repositories/ride_repository.dart';
 import '../services/google_maps_service.dart';
+import '../services/postgis_codec.dart';
 
 /// Ranking weights from docs/specs.md §6.3:
 /// `score = passenger_walk_minutes * W_walk + driver_detour_minutes *
@@ -77,8 +79,8 @@ class MatchingRepositoryImpl implements MatchingRepository {
 
   @override
   Future<List<RideMatch>> findCandidates(PassengerSearch search) async {
-    final originWkt = _pointWkt(search.origin.geoPoint);
-    final destinationWkt = _pointWkt(search.destination.geoPoint);
+    final originWkt = PostGisCodec.pointWkt(search.origin.geoPoint);
+    final destinationWkt = PostGisCodec.pointWkt(search.destination.geoPoint);
 
     final candidateRows = await _db.rpc<List<dynamic>>(
       'candidate_rides_for_passenger',
@@ -104,26 +106,48 @@ class MatchingRepositoryImpl implements MatchingRepository {
     // GeoJSON parsing instead of duplicating it (see class doc above).
     final rides = await Future.wait(rideIds.map(_rideRepository.getRide));
 
-    final candidates = <RideMatch>[];
+    // Compute each candidate's pickup point synchronously first (cheap, pure
+    // geometry), then fetch detour routes for the surviving candidates in
+    // parallel rather than one-by-one — with each candidate's Directions API
+    // call isolated so a single failing route lookup just drops that
+    // candidate instead of failing the whole search (docs/specs.md §6.1
+    // treats "zero eligible candidates" as a graceful state, not an error).
+    final pickupsByRideId = <String, ({GeoPoint point, double distanceMeters})>{};
     for (final ride in rides) {
       final pickup = _closestPointOnPolyline(
         ride.routePolyline,
         search.origin.geoPoint,
       );
-      if (pickup == null) continue; // beyond the 600m walking cap.
+      if (pickup != null) pickupsByRideId[ride.id] = pickup; // else beyond the 600m walking cap.
+    }
+
+    final routeResults = await Future.wait(
+      rides.where((ride) => pickupsByRideId.containsKey(ride.id)).map((ride) async {
+        final pickup = pickupsByRideId[ride.id]!;
+        try {
+          final viaPickupRoute = await _mapsService.getRoute(
+            origin: ride.origin.geoPoint,
+            destination: ride.destination.geoPoint,
+            waypoints: [pickup.point],
+          );
+          return (ride: ride, pickup: pickup, route: viaPickupRoute);
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
+
+    final candidates = <RideMatch>[];
+    for (final result in routeResults) {
+      if (result == null) continue;
+      final ride = result.ride;
+      final pickup = result.pickup;
 
       final walkMinutes = _metersToWalkMinutes(pickup.distanceMeters);
-
-      final viaPickupRoute = await _mapsService.getRoute(
-        origin: ride.origin.geoPoint,
-        destination: ride.destination.geoPoint,
-        waypoints: [pickup.point],
-      );
       final detourMinutes = math.max(
         0,
-        viaPickupRoute.durationMinutes - ride.durationMinutes,
+        result.route.durationMinutes - ride.durationMinutes,
       ).toDouble();
-
       final timeDeviationMinutes = _timeWindowDeviationMinutes(
         search: search,
         rideDepartureTime: ride.departureTime,
@@ -190,7 +214,7 @@ class MatchingRepositoryImpl implements MatchingRepository {
           'ride_id': rideId,
           'driver_id': candidate.driverId,
           'passenger_id': passengerId,
-          'pickup_point': _pointWkt(candidate.pickupPoint),
+          'pickup_point': PostGisCodec.pointWkt(candidate.pickupPoint),
           'pickup_label': candidate.pickupLabel,
           'pickup_time': candidate.pickupTime.toUtc().toIso8601String(),
           'passenger_walk_minutes': candidate.passengerWalkMinutes,
@@ -219,6 +243,14 @@ class MatchingRepositoryImpl implements MatchingRepository {
     // into one step: accept => status='confirmed' directly (skipping a
     // separate 'accepted' value at rest), matching the narrative and saving
     // the passenger an extra round trip waiting on a state nobody acts on.
+    //
+    // The seats_available decrement (and flipping the ride to 'full') used
+    // to happen here as a second, separate round trip — a real race if two
+    // requests for the same ride were accepted in close succession. It's now
+    // done atomically by the `guard_ride_match_transition` trigger
+    // (supabase/migrations/0006_hardening.sql) in the same statement as the
+    // status change, which also enforces that only the driver may transition
+    // a 'requested' match to 'confirmed'/'declined'.
     final now = DateTime.now().toUtc().toIso8601String();
     final row = await _db
         .from('ride_matches')
@@ -231,31 +263,7 @@ class MatchingRepositoryImpl implements MatchingRepository {
         .select(_matchSelect)
         .single();
 
-    final match = _matchFromRow(row);
-
-    if (accept) {
-      // Decrement the ride's seats_available by 1. A direct sequential
-      // update after the match update succeeds is acceptable for v1 (the
-      // driver confirms one passenger request at a time via the pending
-      // requests sheet, so true atomicity via a Postgres function isn't
-      // required, just a reasonable v2 hardening item if concurrent accepts
-      // ever become possible from this UI).
-      final ride = await _db
-          .from('rides')
-          .select('seats_available')
-          .eq('id', match.rideId)
-          .single();
-      final seatsAvailable = (ride['seats_available'] as int) - 1;
-      await _db
-          .from('rides')
-          .update({
-            'seats_available': seatsAvailable < 0 ? 0 : seatsAvailable,
-            if (seatsAvailable <= 0) 'status': 'full',
-          })
-          .eq('id', match.rideId);
-    }
-
-    return match;
+    return _matchFromRow(row);
   }
 
   @override
@@ -263,6 +271,9 @@ class MatchingRepositoryImpl implements MatchingRepository {
     required String matchId,
     required String cancelledBy,
   }) async {
+    // If the match was 'confirmed', `guard_ride_match_transition`
+    // (supabase/migrations/0006_hardening.sql) restores the ride's
+    // seats_available (and un-fulls it) atomically as part of this update.
     await _db
         .from('ride_matches')
         .update({
@@ -345,13 +356,9 @@ class MatchingRepositoryImpl implements MatchingRepository {
   static double _metersToWalkMinutes(double meters) {
     // 5 km/h assumption documented in the _kWalkingSpeedKmh doc comment
     // above (docs/specs.md §6.2 doesn't pin an exact conversion).
-    final kmh = _kWalkingSpeedKmh;
+    const kmh = _kWalkingSpeedKmh;
     final hours = (meters / 1000) / kmh;
     return hours * 60;
-  }
-
-  static String _pointWkt(GeoPoint point) {
-    return 'SRID=4326;POINT(${point.longitude} ${point.latitude})';
   }
 
   /// Finds the point on [polyline] closest to [target], by checking the
@@ -435,7 +442,7 @@ class MatchingRepositoryImpl implements MatchingRepository {
       rideId: row['ride_id'] as String,
       driverId: row['driver_id'] as String,
       passengerId: row['passenger_id'] as String,
-      pickupPoint: _geoPointFromGeojson(
+      pickupPoint: PostGisCodec.geoPointFromGeojson(
         row['pickup_point_geojson'] as Map<String, dynamic>,
       ),
       pickupLabel: row['pickup_label'] as String,
@@ -463,17 +470,7 @@ class MatchingRepositoryImpl implements MatchingRepository {
     );
   }
 
-  /// Parses the `pickup_point_geojson` computed column (see
-  /// `_matchSelect` doc comment above) into a [GeoPoint].
-  static GeoPoint _geoPointFromGeojson(Map<String, dynamic> geojson) {
-    final coordinates = geojson['coordinates'] as List<dynamic>;
-    return GeoPoint(
-      latitude: (coordinates[1] as num).toDouble(),
-      longitude: (coordinates[0] as num).toDouble(),
-    );
-  }
-
   static MatchStatus _statusFromString(String value) {
-    return MatchStatus.values.firstWhere((s) => s.name == value);
+    return enumFromName(MatchStatus.values, value);
   }
 }

@@ -36,7 +36,7 @@ class PrivacySecurityScreen extends StatelessWidget {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: AppColors.signalTint,
-                border: Border.all(color: const Color(0xFFCDEEDE)),
+                border: Border.all(color: AppColors.successBorder),
                 borderRadius: BorderRadius.circular(AppRadii.md),
               ),
               child: Row(

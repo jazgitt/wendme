@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/providers/api_client_provider.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/initials.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../domain/entities/match_status.dart';
 import '../../domain/entities/ride_match.dart';
@@ -171,96 +171,75 @@ class _DriverCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final apiClient = ref.watch(apiClientProvider);
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: apiClient.supabase
-          .from('members')
-          .select('full_name, rating')
-          .eq('id', candidate.driverId)
-          .maybeSingle(),
-      builder: (context, memberSnapshot) {
-        return FutureBuilder<Map<String, dynamic>?>(
-          future: apiClient.supabase
-              .from('rides')
-              .select('vehicles!inner(make, model, color, plate_number)')
-              .eq('id', candidate.rideId)
-              .maybeSingle(),
-          builder: (context, rideSnapshot) {
-            final member = memberSnapshot.data;
-            final vehicle = rideSnapshot.data?['vehicles'] as Map<String, dynamic>?;
-            final name = member?['full_name'] as String? ?? 'Driver';
-            final rating = (member?['rating'] as num?)?.toDouble() ?? 5.0;
-            final initials = name.isNotEmpty
-                ? name.trim().split(' ').map((p) => p.isNotEmpty ? p[0] : '').take(2).join()
-                : '?';
-            final pickupTime = TimeOfDay.fromDateTime(candidate.pickupTime).format(context);
+    final summary = ref.watch(memberSummaryProvider(candidate.driverId)).valueOrNull;
+    final vehicle = ref.watch(rideVehicleProvider(candidate.rideId)).valueOrNull;
+    final name = summary?.name ?? 'Driver';
+    final rating = summary?.rating ?? 5.0;
+    final initials = initialsFor(name);
+    final pickupTime = TimeOfDay.fromDateTime(candidate.pickupTime).format(context);
 
-            return Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                border: Border.all(color: AppColors.line),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: AppColors.inkSoft,
+                child: Text(initials, style: AppTextStyles.body.copyWith(color: AppColors.white)),
               ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundColor: AppColors.inkSoft,
-                        child: Text(initials, style: AppTextStyles.body.copyWith(color: AppColors.white)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  name,
-                                  style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
-                                ),
-                                const SizedBox(width: 6),
-                                const Icon(Icons.verified, color: AppColors.signal, size: 16),
-                              ],
-                            ),
-                            Text(
-                              '★ ${rating.toStringAsFixed(1)}',
-                              style: AppTextStyles.tiny,
-                            ),
-                          ],
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(pickupTime, style: AppTextStyles.data.copyWith(fontWeight: FontWeight.w800, fontSize: 17)),
-                          Text('pickup', style: AppTextStyles.tiny),
-                        ],
-                      ),
-                    ],
-                  ),
-                  if (vehicle != null) ...[
-                    const Divider(height: 24, color: AppColors.line),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '${vehicle['make']} ${vehicle['model']} · ${vehicle['color']}',
-                          style: AppTextStyles.tiny.copyWith(fontWeight: FontWeight.w600),
+                          name,
+                          style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
                         ),
-                        Text(vehicle['plate_number'] as String, style: AppTextStyles.data),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.verified, color: AppColors.signal, size: 16),
                       ],
                     ),
+                    Text(
+                      '★ ${rating.toStringAsFixed(1)}',
+                      style: AppTextStyles.tiny,
+                    ),
                   ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(pickupTime, style: AppTextStyles.data.copyWith(fontWeight: FontWeight.w800, fontSize: 17)),
+                  Text('pickup', style: AppTextStyles.tiny),
                 ],
               ),
-            );
-          },
-        );
-      },
+            ],
+          ),
+          if (vehicle != null) ...[
+            const Divider(height: 24, color: AppColors.line),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${vehicle['make']} ${vehicle['model']} · ${vehicle['color']}',
+                  style: AppTextStyles.tiny.copyWith(fontWeight: FontWeight.w600),
+                ),
+                Text(vehicle['plate_number'] as String, style: AppTextStyles.data),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -368,7 +347,12 @@ class _WaitingForDriverView extends ConsumerWidget {
       if (match == null) return;
       if (match.status == MatchStatus.confirmed) {
         context.go(AppRoutes.connect.replaceFirst(':matchId', match.id));
-      } else if (match.status == MatchStatus.declined) {
+      } else if (match.status == MatchStatus.declined ||
+          match.status == MatchStatus.cancelled) {
+        // Previously only 'declined' was handled here — a 'cancelled' match
+        // (e.g. a stale request rejected server-side, or this same screen's
+        // own cancel button below) left the passenger stuck on this view
+        // with no further navigation.
         onDeclined();
       }
     });
@@ -386,7 +370,7 @@ class _WaitingForDriverView extends ConsumerWidget {
                 style: AppTextStyles.muted,
                 textAlign: TextAlign.center,
               ),
-              data: (_) => Column(
+              data: (match) => Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const CircularProgressIndicator(),
@@ -397,6 +381,14 @@ class _WaitingForDriverView extends ConsumerWidget {
                     'You will be taken to the Connect screen as soon as they confirm.',
                     style: AppTextStyles.tiny,
                     textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 18),
+                  TextButton(
+                    onPressed: () => ref.read(matchingRepositoryProvider).cancelMatch(
+                          matchId: match.id,
+                          cancelledBy: match.passengerId,
+                        ),
+                    child: const Text('Cancel request'),
                   ),
                 ],
               ),

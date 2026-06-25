@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 
 /// One of the three lifetime-stat cards on Profile (docs/specs.md §8: rides
@@ -27,7 +28,7 @@ class ProfileStatCard extends StatelessWidget {
         Text(
           label,
           textAlign: TextAlign.center,
-          style: AppTextStyles.tiny.copyWith(color: const Color(0xFF9FB1C6)),
+          style: AppTextStyles.tiny.copyWith(color: AppColors.mutedSlate),
         ),
       ],
     );

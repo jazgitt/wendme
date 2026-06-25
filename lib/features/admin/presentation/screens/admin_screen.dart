@@ -363,7 +363,7 @@ class _MemberRow extends StatelessWidget {
             height: 38,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: const Color(0xFFDDE6F1),
+              color: AppColors.neutralLine,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
@@ -427,14 +427,14 @@ class _StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isPending ? const Color(0xFFFDF1DD) : AppColors.signalTint,
+        color: isPending ? AppColors.warningTint : AppColors.signalTint,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         isPending ? 'Review' : 'Active',
         style: AppTextStyles.tiny.copyWith(
           fontWeight: FontWeight.w700,
-          color: isPending ? const Color(0xFFA86A12) : AppColors.signalDeep,
+          color: isPending ? AppColors.warningDeep : AppColors.signalDeep,
         ),
       ),
     );

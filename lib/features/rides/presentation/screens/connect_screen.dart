@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/providers/api_client_provider.dart';
+import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/initials.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/match_status.dart';
@@ -28,18 +29,28 @@ class ConnectScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final matchAsync = ref.watch(watchMatchProvider(matchId));
-    final session = ref.watch(sessionProvider).value;
-
-    if (session == null) return const SizedBox.shrink();
+    final sessionAsync = ref.watch(sessionProvider);
 
     return Scaffold(
       backgroundColor: AppColors.paper,
-      body: matchAsync.when(
+      // `.when()` on the full AsyncValue rather than `.value` + a null check
+      // — the latter silently rendered a blank screen for "still loading"
+      // and "errored" exactly like "signed out", instead of surfacing them.
+      body: sessionAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
-          child: Text('Could not load match: $error', style: AppTextStyles.muted),
+          child: Text('Could not load session: $error', style: AppTextStyles.muted),
         ),
-        data: (match) => _ConnectBody(match: match, currentMemberId: session.id),
+        data: (session) {
+          if (session == null) return const SizedBox.shrink();
+          return matchAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => Center(
+              child: Text('Could not load match: $error', style: AppTextStyles.muted),
+            ),
+            data: (match) => _ConnectBody(match: match, currentMemberId: session.id),
+          );
+        },
       ),
     );
   }
@@ -59,6 +70,7 @@ class _ConnectBodyState extends ConsumerState<_ConnectBody> {
   final _messageController = TextEditingController();
   bool _sending = false;
   bool _ratingSubmitted = false;
+  bool _cancelling = false;
 
   @override
   void dispose() {
@@ -101,6 +113,48 @@ class _ConnectBodyState extends ConsumerState<_ConnectBody> {
     if (mounted) setState(() => _ratingSubmitted = true);
   }
 
+  /// Cancellation (docs/specs.md §7.1: either party may cancel a confirmed
+  /// match before the ride completes). `MatchingRepository.cancelMatch` was
+  /// implemented from the start but never reachable from any screen — this
+  /// is the affordance that closes that gap.
+  Future<void> _cancelMatch() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancel this ride?'),
+        content: const Text('The other rider will be notified immediately.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep ride'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Cancel ride'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _cancelling = true);
+    try {
+      await ref.read(matchingRepositoryProvider).cancelMatch(
+            matchId: widget.match.id,
+            cancelledBy: widget.currentMemberId,
+          );
+      if (mounted) context.go(AppRoutes.home);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not cancel: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final match = widget.match;
@@ -124,6 +178,22 @@ class _ConnectBodyState extends ConsumerState<_ConnectBody> {
                   _ChatSection(matchId: match.id, currentMemberId: widget.currentMemberId),
                   const SizedBox(height: 16),
                   _MilestoneTimeline(match: match),
+                ],
+                if (match.status == MatchStatus.confirmed) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton(
+                      onPressed: _cancelling ? null : _cancelMatch,
+                      child: _cancelling
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Cancel ride'),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 16),
               ],
@@ -164,62 +234,50 @@ class _OtherPartyHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final otherPartyId = isDriver ? match.passengerId : match.driverId;
-    final apiClient = ref.watch(apiClientProvider);
+    final name = ref.watch(memberNameProvider(otherPartyId)).valueOrNull ?? 'Your match';
+    final initials = initialsFor(name);
 
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: apiClient.supabase
-          .from('members')
-          .select('full_name')
-          .eq('id', otherPartyId)
-          .maybeSingle(),
-      builder: (context, snapshot) {
-        final name = snapshot.data?['full_name'] as String? ?? 'Your match';
-        final initials = name.isNotEmpty
-            ? name.trim().split(' ').map((p) => p.isNotEmpty ? p[0] : '').take(2).join()
-            : '?';
-        return Row(
-          children: [
-            IconButton(
-              onPressed: () => context.pop(),
-              icon: const Icon(Icons.arrow_back, color: AppColors.ink),
-            ),
-            CircleAvatar(
-              radius: 19,
-              backgroundColor: AppColors.inkSoft,
-              child: Text(initials, style: AppTextStyles.tiny.copyWith(color: AppColors.white)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
+      children: [
+        IconButton(
+          onPressed: () => context.pop(),
+          icon: const Icon(Icons.arrow_back, color: AppColors.ink),
+        ),
+        CircleAvatar(
+          radius: 19,
+          backgroundColor: AppColors.inkSoft,
+          child: Text(initials, style: AppTextStyles.tiny.copyWith(color: AppColors.white)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Text(name, style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w700, fontSize: 14.5)),
-                      const SizedBox(width: 5),
-                      const Icon(Icons.verified, color: AppColors.signal, size: 14),
-                    ],
-                  ),
-                  Text(
-                    _statusLabel(match.status),
-                    style: AppTextStyles.tiny.copyWith(
-                      color: AppColors.signalDeep,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  Text(name, style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                  const SizedBox(width: 5),
+                  const Icon(Icons.verified, color: AppColors.signal, size: 14),
                 ],
               ),
-            ),
-            // Masked/VoIP calling (docs/specs.md §7) is out of scope for v1
-            // — left as a disabled, non-functional affordance rather than
-            // omitted entirely, so the header matches the prototype layout.
-            IconButton(
-              onPressed: null,
-              icon: const Icon(Icons.call_outlined, color: AppColors.slate2),
-            ),
-          ],
-        );
-      },
+              Text(
+                _statusLabel(match.status),
+                style: AppTextStyles.tiny.copyWith(
+                  color: AppColors.signalDeep,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Masked/VoIP calling (docs/specs.md §7) is out of scope for v1
+        // — left as a disabled, non-functional affordance rather than
+        // omitted entirely, so the header matches the prototype layout.
+        const IconButton(
+          onPressed: null,
+          icon: Icon(Icons.call_outlined, color: AppColors.slate2),
+        ),
+      ],
     );
   }
 
@@ -250,7 +308,7 @@ class _ConfirmedPickupCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.signalTint,
         borderRadius: BorderRadius.circular(AppRadii.sm),
-        border: Border.all(color: const Color(0xFFCDEEDE)),
+        border: Border.all(color: AppColors.successBorder),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

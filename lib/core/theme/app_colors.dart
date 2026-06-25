@@ -15,4 +15,13 @@ class AppColors {
   static const slate = Color(0xFF56677E);
   static const slate2 = Color(0xFF8A99AD);
   static const amber = Color(0xFFF2A93B);
+
+  // Previously re-typed as raw hex literals across 6+ screens — promoted
+  // here so the palette can't silently drift between them.
+  static const successBorder = Color(0xFFCDEEDE);
+  static const mutedSlate = Color(0xFF9FB1C6);
+  static const warningTint = Color(0xFFFDF1DD);
+  static const warningDeep = Color(0xFFA86A12);
+  static const neutralTint = Color(0xFFEEF1F6);
+  static const neutralLine = Color(0xFFDDE6F1);
 }

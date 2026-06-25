@@ -25,7 +25,18 @@ class NotificationRepositoryImpl implements NotificationRepository {
         .order('created_at', ascending: false)
         .map(
           (rows) => rows
-              .map((row) => NotificationRepositoryImpl.notificationFromRow(row))
+              // One malformed/forward-incompatible row (e.g. a `type` value
+              // added server-side before this enum catches up) must not
+              // throw inside this map and permanently break the whole
+              // stream for the user — skip just that row instead.
+              .map((row) {
+                try {
+                  return NotificationRepositoryImpl.notificationFromRow(row);
+                } catch (_) {
+                  return null;
+                }
+              })
+              .whereType<AppNotification>()
               .toList(),
         );
   }

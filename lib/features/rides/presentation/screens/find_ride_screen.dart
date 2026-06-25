@@ -205,7 +205,7 @@ class _FindRideScreenState extends ConsumerState<FindRideScreen> {
               decoration: BoxDecoration(
                 color: AppColors.signalTint,
                 borderRadius: BorderRadius.circular(AppRadii.sm),
-                border: Border.all(color: const Color(0xFFCDEEDE)),
+                border: Border.all(color: AppColors.successBorder),
               ),
               child: Row(
                 children: [

@@ -166,3 +166,49 @@ final candidatesProvider =
     AutoDisposeNotifierProvider<CandidatesNotifier, List<RideMatch>>(
   CandidatesNotifier.new,
 );
+
+/// A match's other-party display name — no MemberRepository exists (per
+/// CLAUDE.md), so this queries `members` directly via [apiClientProvider],
+/// same spirit as [pendingRequestsProvider]/[memberVehiclesProvider] above.
+/// Centralizing this here (rather than a raw `FutureBuilder` inside a
+/// screen's widget tree, as ConnectScreen/MatchFoundScreen used to do)
+/// keeps data access in the providers layer and gives it Riverpod's
+/// per-key caching instead of refetching on every rebuild.
+final memberNameProvider =
+    FutureProvider.autoDispose.family<String?, String>((ref, memberId) async {
+  final db = ref.read(apiClientProvider).supabase;
+  final row = await db
+      .from('members')
+      .select('full_name')
+      .eq('id', memberId)
+      .maybeSingle();
+  return row?['full_name'] as String?;
+});
+
+/// A driver's display name and rating, for [MatchFoundScreen]'s driver card.
+final memberSummaryProvider = FutureProvider.autoDispose
+    .family<({String? name, double? rating}), String>((ref, memberId) async {
+  final db = ref.read(apiClientProvider).supabase;
+  final row = await db
+      .from('members')
+      .select('full_name, rating')
+      .eq('id', memberId)
+      .maybeSingle();
+  return (
+    name: row?['full_name'] as String?,
+    rating: (row?['rating'] as num?)?.toDouble(),
+  );
+});
+
+/// A ride's vehicle (make/model/color/plate), for [MatchFoundScreen]'s
+/// driver card.
+final rideVehicleProvider =
+    FutureProvider.autoDispose.family<Map<String, dynamic>?, String>((ref, rideId) async {
+  final db = ref.read(apiClientProvider).supabase;
+  final row = await db
+      .from('rides')
+      .select('vehicles!inner(make, model, color, plate_number)')
+      .eq('id', rideId)
+      .maybeSingle();
+  return row?['vehicles'] as Map<String, dynamic>?;
+});

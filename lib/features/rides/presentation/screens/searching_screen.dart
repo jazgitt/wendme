@@ -116,7 +116,7 @@ class _SearchingScreenState extends ConsumerState<SearchingScreen> {
                         (zeroCandidates
                             ? 'Stay here and we will keep searching in the background, or widen your time window and try again.'
                             : 'Comparing routes and pickup distance for active drivers nearby.'),
-                    style: AppTextStyles.tiny.copyWith(color: const Color(0xFF9FB1C6)),
+                    style: AppTextStyles.tiny.copyWith(color: AppColors.mutedSlate),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 18),

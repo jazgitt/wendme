@@ -1,13 +1,14 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/services/api_client.dart';
+import '../../../../core/utils/enum_utils.dart';
 import '../../domain/entities/address.dart';
-import '../../domain/entities/geo_point.dart';
 import '../../domain/entities/ride.dart';
 import '../../domain/entities/ride_status.dart';
 import '../../domain/entities/vehicle.dart';
 import '../../domain/repositories/ride_repository.dart';
 import '../services/google_maps_service.dart';
+import '../services/postgis_codec.dart';
 
 /// See supabase/migrations/0001_init_schema.sql for the `rides`/`vehicles`
 /// schema this maps to, and docs/specs.md §4/§6.4 for the driver-flow/ride
@@ -57,9 +58,9 @@ class RideRepositoryImpl implements RideRepository {
       destination: destination.geoPoint,
     );
 
-    final originWkt = _pointWkt(origin.geoPoint);
-    final destinationWkt = _pointWkt(destination.geoPoint);
-    final polylineWkt = _lineStringWkt(route.polyline);
+    final originWkt = PostGisCodec.pointWkt(origin.geoPoint);
+    final destinationWkt = PostGisCodec.pointWkt(destination.geoPoint);
+    final polylineWkt = PostGisCodec.lineStringWkt(route.polyline);
 
     final row = await _db
         .from('rides')
@@ -147,17 +148,6 @@ class RideRepositoryImpl implements RideRepository {
         .eq('id', rideId);
   }
 
-  static String _pointWkt(GeoPoint point) {
-    return 'SRID=4326;POINT(${point.longitude} ${point.latitude})';
-  }
-
-  static String _lineStringWkt(List<GeoPoint> points) {
-    final coords = points
-        .map((p) => '${p.longitude} ${p.latitude}')
-        .join(', ');
-    return 'SRID=4326;LINESTRING($coords)';
-  }
-
   /// Visible for testing: maps a raw `rides` row (joined with `vehicles`,
   /// with geography columns exposed as GeoJSON via the computed columns in
   /// [_rideSelect]) into the `rides`-owned [Ride] entity.
@@ -178,18 +168,18 @@ class RideRepositoryImpl implements RideRepository {
       origin: Address(
         label: row['origin_label'] as String,
         formattedAddress: row['origin_address'] as String,
-        geoPoint: _geoPointFromGeojson(
+        geoPoint: PostGisCodec.geoPointFromGeojson(
           row['origin_point_geojson'] as Map<String, dynamic>,
         ),
       ),
       destination: Address(
         label: row['destination_label'] as String,
         formattedAddress: row['destination_address'] as String,
-        geoPoint: _geoPointFromGeojson(
+        geoPoint: PostGisCodec.geoPointFromGeojson(
           row['destination_point_geojson'] as Map<String, dynamic>,
         ),
       ),
-      routePolyline: _lineStringFromGeojson(
+      routePolyline: PostGisCodec.lineStringFromGeojson(
         row['route_polyline_geojson'] as Map<String, dynamic>,
       ),
       departureTime: DateTime.parse(row['departure_time'] as String),
@@ -211,28 +201,7 @@ class RideRepositoryImpl implements RideRepository {
     );
   }
 
-  static GeoPoint _geoPointFromGeojson(Map<String, dynamic> geojson) {
-    final coordinates = geojson['coordinates'] as List<dynamic>;
-    return GeoPoint(
-      latitude: (coordinates[1] as num).toDouble(),
-      longitude: (coordinates[0] as num).toDouble(),
-    );
-  }
-
-  static List<GeoPoint> _lineStringFromGeojson(Map<String, dynamic> geojson) {
-    final coordinates = geojson['coordinates'] as List<dynamic>;
-    return coordinates
-        .map((c) => c as List<dynamic>)
-        .map(
-          (c) => GeoPoint(
-            latitude: (c[1] as num).toDouble(),
-            longitude: (c[0] as num).toDouble(),
-          ),
-        )
-        .toList();
-  }
-
   static RideStatus _statusFromString(String value) {
-    return RideStatus.values.firstWhere((s) => s.name == value);
+    return enumFromName(RideStatus.values, value);
   }
 }

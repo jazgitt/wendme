@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -115,14 +116,10 @@ class _NotificationsBody extends ConsumerWidget {
 
     if (!context.mounted) return;
 
-    // Best-effort deep links: the rides/matching screens (Phase 1/2) may
-    // not exist yet in this worktree, so route by literal path string
-    // rather than importing AppRoutes constants that don't exist here.
     if (notification.relatedMatchId != null) {
-      context.push('/connect/${notification.relatedMatchId}');
+      context.push(AppRoutes.connect.replaceFirst(':matchId', notification.relatedMatchId!));
     } else if (notification.relatedRideId != null) {
-      // TODO: confirm this route exists once Phase 1 (live ride) merges.
-      context.push('/live-ride/${notification.relatedRideId}');
+      context.push(AppRoutes.liveRide.replaceFirst(':rideId', notification.relatedRideId!));
     }
     // org_update and any other type with neither id: no navigation, just
     // mark read (handled above).
@@ -229,17 +226,17 @@ class _NotificationIcon extends StatelessWidget {
         ),
       NotificationType.requestDeclined => (
           Icons.thumb_down,
-          const Color(0xFFFDF1DD),
-          const Color(0xFFA86A12),
+          AppColors.warningTint,
+          AppColors.warningDeep,
         ),
       NotificationType.rideMateJoined => (
           Icons.star,
-          const Color(0xFFEEF1F6),
+          AppColors.neutralTint,
           AppColors.slate,
         ),
       NotificationType.orgUpdate => (
           Icons.shield,
-          const Color(0xFFEEF1F6),
+          AppColors.neutralTint,
           AppColors.slate,
         ),
     };
