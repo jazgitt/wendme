@@ -11,8 +11,12 @@ import '../../features/home/presentation/screens/coming_soon_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../features/rides/presentation/screens/connect_screen.dart';
+import '../../features/rides/presentation/screens/find_ride_screen.dart';
 import '../../features/rides/presentation/screens/live_ride_screen.dart';
+import '../../features/rides/presentation/screens/match_found_screen.dart';
 import '../../features/rides/presentation/screens/offer_ride_screen.dart';
+import '../../features/rides/presentation/screens/searching_screen.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -30,6 +34,10 @@ class AppRoutes {
   static const liveRide = '/live-ride/:rideId';
   static const notifications = '/notifications';
   static const profile = '/profile';
+  static const findRide = '/find-ride';
+  static const searching = '/searching';
+  static const matchFound = '/match-found';
+  static const connect = '/connect/:matchId';
 }
 
 final appRouter = GoRouter(
@@ -90,6 +98,24 @@ final appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.profile,
       builder: (context, state) => const ProfileScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.findRide,
+      builder: (context, state) => const FindRideScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.searching,
+      builder: (context, state) => const SearchingScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.matchFound,
+      builder: (context, state) => const MatchFoundScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.connect,
+      builder: (context, state) => ConnectScreen(
+        matchId: state.pathParameters['matchId']!,
+      ),
     ),
   ],
 );

@@ -54,9 +54,7 @@ class HomeScreen extends ConsumerWidget {
                       child: _QuickAction(
                         icon: Icons.search,
                         label: 'Find a ride',
-                        onTap: () => context.push(
-                          '${AppRoutes.comingSoon}?title=Find a ride',
-                        ),
+                        onTap: () => context.push(AppRoutes.findRide),
                       ),
                     ),
                   ],
